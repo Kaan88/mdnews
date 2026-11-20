@@ -10,6 +10,15 @@ thread_local! {
     static PENDING: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Read the startup flag without migration writes before owning the profile.
+pub fn enabled(base: &Path) -> bool {
+    // Before 2026-12-12 the file was newsqueue-settings.json; it is renamed once a window owns the profile.
+    std::fs::read(base.join("mdnews-settings.json")).or_else(|_| std::fs::read(base.join("newsqueue-settings.json"))).ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|v| v.get("single_instance").and_then(|v| v.as_bool()))
+        .unwrap_or(true)
+}
+
 pub fn lock(base: &Path) -> io::Result<File> {
     std::fs::create_dir_all(base)?;
     OpenOptions::new().read(true).write(true).create(true).truncate(false)

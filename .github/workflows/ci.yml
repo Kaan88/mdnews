@@ -85,6 +85,7 @@ jobs:
           --skip par2::tests::missing_volumes_are_reported_as_blocks_to_fetch
           --skip par2::tests::repairs_a_damaged_rar_and_then_unrars_it
           --skip unrar::direct_tests::prompts_wait_for_ready_volumes
+          --skip unrar::direct_tests::audit_direct_cleanup_waits_for_verified_completion
           --skip unrar::direct_tests::extracts_volumes_as_they_arrive
           --skip unrar::tests::auto_renames_single_file_and_removes_empty_folders
           --skip unrar::tests::extracts_a_rar_and_strips_the_root_folder

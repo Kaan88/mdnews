@@ -1886,11 +1886,13 @@ name = "mdnews-core"
 version = "1.1.0-beta.1"
 dependencies = [
  "chrono",
+ "crc32fast",
  "fs2",
  "native-tls",
  "quick-xml 0.36.2",
  "serde",
  "serde_json",
+ "tempfile",
  "ureq",
 ]
 
