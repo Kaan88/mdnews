@@ -4,7 +4,7 @@
 services:
   mdnews:
     build: .
-    image: mdnews:1.0.8-web.1
+    image: mdnews:1.1.0-beta.1
     pull_policy: never
     restart: unless-stopped
     ports:
@@ -18,6 +18,7 @@ services:
     volumes:
       - ./docker/config:/config
       - ./docker/downloads:/downloads
+      # Reserved temp setting; partial files currently stay under /downloads.
       - ./docker/incomplete:/incomplete
       - ./docker/watch:/watch
     # docker stop sends SIGTERM; the server saves its state and exits.

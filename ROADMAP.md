@@ -18,6 +18,16 @@ updater (manifest with SHA-256 on each release; the installer stays for
 first installs). Left out until the toolkit has them: tree table, toolbar
 bar, status strip, sparkline, chart, week schedule grid, custom settings
 page content. Not merged to main.
+## Release 1.0.9 (2026-11-20)
+
+Desktop now defaults to **Allow only one instance**, with NZB handoff and independent configuration folders. Original Windows fonts are preserved; repeated connections-divider resizing no longer changes toolbar height.
+
+Web/native shared decimal MB/s caps now update active downloader workers; the
+web divider persists its height, settings categories support hold-and-drag,
+TLS defaults follow the desktop rule, and the web shell prevents text-selection
+cursors outside fields. Caustica uses Inter 14 px; native Windows font and label sizes are unchanged. Shared toolbars start with Connect and include Speed;
+Check for updates is inside desktop About. Temp-directory documentation now
+states accurately that download/resume files go directly into job folders.
 
 ## Active priorities (2026-11-20)
 

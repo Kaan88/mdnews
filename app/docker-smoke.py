@@ -7,7 +7,7 @@ import urllib.request
 
 NAME = 'mdnews-release-smoke'
 KEY = 'isolated-container-release-test'
-IMAGE = 'mdnews:1.0.8-web.1'
+IMAGE = 'mdnews:1.1.0-beta.1'
 
 def docker(*args):
     return subprocess.check_output(['docker', *args], text=True).strip()

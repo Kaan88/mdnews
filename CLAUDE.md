@@ -19,10 +19,10 @@ The user approved the polished native Compact mockup in `app/native-mockups`.
 The production desktop now uses its common-controls v6 styling and OS-managed
 chrome, with existing commands and saved dimensions retained. The web UI must remain egui and retain its
 layout, with Caustica as default and Classic selectable, separately from
-System/Light/Dark brightness. The server/web 1.0.8-web.1 supplement ships these themes; Windows 1.0.8 assets remain unchanged.
+System/Light/Dark brightness. Release 1.0.9 ships matching Windows, server and web builds.
 See `ROADMAP.md` for active blockers and `CONTINUATION_PLAN.md` for gates.
 
-- Current app version: **1.0.8**
+- Current app version: **1.0.9**
 - Current build date: **2026-11-20**
 - Historical reference: **AltBinz 0.48.4**
 - Platforms: Windows x64 desktop; headless server on Windows/Linux
@@ -209,7 +209,7 @@ The engine runs on its own thread, so the window can be hidden normally:
 minimize-to-tray and close-to-tray call `ShowWindow(SW_HIDE)` (which also drops
 the taskbar button) and the tray restores with `SW_SHOW`/`SW_RESTORE`. The tray
 thread owns the icon and message loop and finds the main window by its exact
-title (`mdnews 1.0.8`). It uses:
+title (`mdnews 1.1.0-beta.1`). It uses:
 - `Shell_NotifyIconW` for the icon, tooltip and balloons.
 - `WM_TIMER` for the speed tooltip.
 - A shared exit flag for tray Exit (the main window then closes normally).
@@ -352,7 +352,7 @@ requested. `app/PICKER_SMOKE.md` records the completed picker interaction run.
 
 ## 8. Versioning, packaging and releases
 
-mdnews uses independent versions. Current version is **1.0.8** (1.0.2 was the first release that can self-update).
+mdnews uses independent versions. Current version is **1.1.0-beta.1** (1.0.2 was the first release that can self-update).
 `v1.0.0` was rebuilt in place once (yEnc decode fix) and then superseded by
 `v1.0.1`, which adds content-based naming for obfuscated posts. There is no
 `Version?` and a timer (`check_version_minutes`, 0 = never) check GitHub
