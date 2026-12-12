@@ -3,11 +3,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 pub const APP_NAME: &str = "mdnews";
-pub const VERSION: &str = "1.0.8";
+pub const VERSION: &str = "1.1.0-beta.1";
 /// GitHub `owner/name` used for the Home button and the update check.
 pub const HOME_REPO: &str = "Kaan88/mdnews";
 pub const HOME_URL: &str = "https://github.com/Kaan88/mdnews";
-pub const BUILD_DATE: &str = "2026-11-20";
+pub const BUILD_DATE: &str = "2026-12-12";
 pub const MAX_SPEED_KBPS: f64 = 55.0;
 pub const MAX_SPEED_MBPS: f64 = 0.44;
 #[allow(dead_code)]

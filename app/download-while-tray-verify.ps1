@@ -120,7 +120,7 @@ try {
     $main = [IntPtr]::Zero
     for ($i = 0; $i -lt 100 -and $main -eq [IntPtr]::Zero; $i++) {
         Start-Sleep -Milliseconds 200
-        $main = Find-Own 'mdnews 1.0.8'
+        $main = Find-Own 'mdnews 1.1.0-beta.1'
     }
     if ($main -eq [IntPtr]::Zero) { throw 'main window not found' }
     Start-Sleep -Seconds 2

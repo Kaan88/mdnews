@@ -1,6 +1,6 @@
 [package]
 name = "mdnews-server"
-version = "1.0.8"
+version = "1.1.0-beta.1"
 edition = "2021"
 description = "mdnews headless server: the engine plus a JSON HTTP API (GUI_PLAN Phase 1)."
 

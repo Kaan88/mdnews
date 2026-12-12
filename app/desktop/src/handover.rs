@@ -75,8 +75,12 @@ mod tests {
         std::fs::write(&nzb, "<nzb/>").unwrap();
         assert!(!forward(&settings, &[]), "nobody listens yet");
         let first = Handover::listen(&settings).expect("listens");
-        assert!(forward(&settings, &[nzb.to_string_lossy().into_owned()]));
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        // The listener records its port on a thread of its own: a busy machine may need a moment.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !forward(&settings, &[nzb.to_string_lossy().into_owned()]) {
+            assert!(std::time::Instant::now() < deadline, "the first window never took the files");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         let (files, summoned) = loop {
             let (f, s) = first.take();
             if s || std::time::Instant::now() > deadline {

@@ -8,6 +8,10 @@ Originally inspired by AltBinz, mdnews now follows its own product direction.
 
 The current release is **1.0.10** for Windows, server and web.
 
+**1.1.0-beta.1** is a pre-release of the new desktop window, rebuilt on the
+MD shared toolkit: [mdnews.exe](https://github.com/Kaan88/mdnews/releases/tag/v1.1.0-beta.1)
+runs on its own beside its settings, or replaces `mdnews.exe` in an installed copy.
+
 ## Download and run
 
 - **Windows x64:** use the [1.0.10 installer or portable ZIP](https://github.com/Kaan88/mdnews/releases/tag/v1.0.10).

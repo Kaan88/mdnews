@@ -104,7 +104,7 @@ try {
     $main = [IntPtr]::Zero
     for ($i = 0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 200
-        $main = Find-Own $null 'mdnews 1.0.8'
+        $main = Find-Own $null 'mdnews 1.1.0-beta.1'
         if ($main -ne [IntPtr]::Zero) { break }
     }
     if ($main -eq [IntPtr]::Zero) { throw 'main window not found' }
@@ -132,7 +132,7 @@ try {
         }
     }
     if (-not $tooltip) { throw 'tray tooltip was not updated' }
-    if ($tooltip -notlike 'mdnews 1.0.8*MiB/s*') { throw "unexpected tray tooltip: $tooltip" }
+    if ($tooltip -notlike 'mdnews 1.1.0-beta.1*MiB/s*') { throw "unexpected tray tooltip: $tooltip" }
     Write-Output "tray tooltip='$tooltip'"
 
     # The balloon test message asks the tray thread to issue a real

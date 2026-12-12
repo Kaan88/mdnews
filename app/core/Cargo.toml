@@ -1,6 +1,6 @@
 [package]
 name = "mdnews-core"
-version = "1.0.8"
+version = "1.1.0-beta.1"
 edition = "2021"
 description = "mdnews engine: NNTP/yEnc downloader, NZB, PAR2, unrar, RSS, settings and queue. No UI."
 
