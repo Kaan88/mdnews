@@ -4,8 +4,8 @@ fn main() {
         // Common controls v6 and per-monitor v2 DPI awareness.
         let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
         println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
-        println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{dir}/newsqueue.manifest");
-        println!("cargo:rerun-if-changed=newsqueue.manifest");
+        println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{dir}/mdnewz.manifest");
+        println!("cargo:rerun-if-changed=mdnewz.manifest");
         println!("cargo:rerun-if-changed=app.rc");
     }
 }

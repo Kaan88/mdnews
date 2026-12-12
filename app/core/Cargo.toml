@@ -1,8 +1,8 @@
 [package]
-name = "newsqueue-core"
+name = "mdnewz-core"
 version = "1.0.8"
 edition = "2021"
-description = "NewsQueue engine: NNTP/yEnc downloader, NZB, PAR2, unrar, RSS, settings and queue. No UI."
+description = "mdnewz engine: NNTP/yEnc downloader, NZB, PAR2, unrar, RSS, settings and queue. No UI."
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

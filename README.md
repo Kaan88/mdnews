@@ -1,19 +1,19 @@
-# NewsQueue
+# mdnewz
 
-<img src="app/assets/newsqueue-128.png" width="96" alt="NewsQueue icon">
+<img src="app/assets/mdnewz-128.png" width="96" alt="mdnewz icon">
 
 A Rust Usenet downloader with a native Win32 desktop, a headless server and
 an egui/WASM web UI. The shared engine, queue and settings live in `app/`.
-Originally inspired by AltBinz, NewsQueue now follows its own product direction.
+Originally inspired by AltBinz, mdnewz now follows its own product direction.
 
 The current release is **1.0.10** for Windows, server and web.
 
 ## Download and run
 
-- **Windows x64:** use the [1.0.10 installer or portable ZIP](https://github.com/Kaan88/newsqueue/releases/tag/v1.0.10).
+- **Windows x64:** use the [1.0.10 installer or portable ZIP](https://github.com/Kaan88/mdnewz/releases/tag/v1.0.10).
   The native Compact design retains its original Windows font.
 - **Docker / web UI:** use the Linux amd64 image archive and Compose files from
-  the same release. Follow the [Docker Compose guide](https://github.com/Kaan88/newsqueue/blob/v1.0.10/app/DOCKER.md) for setup,
+  the same release. Follow the [Docker Compose guide](https://github.com/Kaan88/mdnewz/blob/v1.0.10/app/DOCKER.md) for setup,
   authentication, persistent folders, updates and source builds.
 
 Quick start after downloading the image, `compose.yaml` and `env.example`:
@@ -21,7 +21,7 @@ Quick start after downloading the image, `compose.yaml` and `env.example`:
 ```sh
 cp env.example .env
 # Edit .env and replace NQ_API_KEY with a long random key.
-docker load -i NewsQueue-1.0.10-linux-amd64.tar.gz
+docker load -i mdnewz-1.0.10-linux-amd64.tar.gz
 docker compose up -d --no-build
 ```
 
@@ -33,7 +33,7 @@ The web UI offers **Caustica** and **Classic**, with independent
 **System / Light / Dark** preferences. Windows includes the same web UI
 for its optional Web access feature.
 
-For matching source, download `NewsQueue-1.0.10-source.zip` or check out `v1.0.10`.
+For matching source, download `mdnewz-1.0.10-source.zip` or check out `v1.0.10`.
 
 ## New in 1.0.10
 
@@ -45,7 +45,7 @@ For matching source, download `NewsQueue-1.0.10-source.zip` or check out `v1.0.1
 ## Controls and download behavior
 
 Desktop **Setup → User interface → Allow only one instance** is enabled by
-default, including for existing configurations. Opening NewsQueue again restores
+default, including for existing configurations. Opening mdnewz again restores
 the running window and forwards NZB files to it. The setting applies on the next
 launch; separate configuration folders remain independent. The connections
 divider no longer grows the toolbar or progressively shrinks the queue.
@@ -136,7 +136,7 @@ For all workspace packages, including web theme tests, use
 `cargo test --workspace -- --test-threads=1`. The 1.0.10 release passed
 **162 workspace tests**, hidden desktop and browser checks, installer
 upgrade/uninstall verification, and Docker health, authentication and restart
-checks. See [the UI verification record](https://github.com/Kaan88/newsqueue/blob/v1.0.10/app/UI_POLISH_AUDIT.md)
+checks. See [the UI verification record](https://github.com/Kaan88/mdnewz/blob/v1.0.10/app/UI_POLISH_AUDIT.md)
 for coverage and limits.
 Build the web UI on Windows with `.\web\build-web.ps1` (requires the
 `wasm32-unknown-unknown` target and wasm-bindgen CLI 0.2.130), or use Docker's
@@ -160,7 +160,7 @@ cargo run -- --download-test <file.nzb>
 
 `tray-verify.ps1` starts the built debug app, minimizes and restores it through
 the tray, closes it to the tray and exits through the tray command. Close any
-running NewsQueue first; the script posts Win32 messages to the test instance.
+running mdnewz first; the script posts Win32 messages to the test instance.
 
 Package a portable release:
 
@@ -174,8 +174,8 @@ Build the per-user installer:
 .\build-installer.ps1
 ```
 
-This writes `app/dist/NewsQueue-1.0.10-Setup.exe` and a `.sha256` checksum. The
-installer copies the app and tools to `%LOCALAPPDATA%\Programs\NewsQueue`,
+This writes `app/dist/mdnewz-1.0.10-Setup.exe` and a `.sha256` checksum. The
+installer copies the app and tools to `%LOCALAPPDATA%\Programs\mdnewz`,
 creates Start Menu and Desktop shortcuts, registers Add/Remove Programs, and
 includes an uninstaller. It does not need administrator rights.
 
@@ -205,8 +205,8 @@ Regenerate the golden UI screenshots:
 ## Configuration
 
 Desktop settings, queue, history and statistics are stored in
-`newsqueue-settings.json`, `newsqueue-queue.json`, `newsqueue-history.json`
-and `newsqueue-stats.json` beside the installed executable. Development builds
+`mdnewz-settings.json`, `mdnewz-queue.json`, `mdnewz-history.json`
+and `mdnewz-stats.json` beside the installed executable. Development builds
 use `app/`; `NQ_CONFIG` can select a separate configuration folder. Docker uses
 `/config`, backed by the persistent host folder in Compose. These files are
 created locally and ignored by git. Download history and transfer statistics are real
@@ -233,7 +233,7 @@ collection `Incomplete`, which then flows into the PAR2 check/repair stage.
 
 - `AGENTS.md` - commands, layout and gotchas for coding agents
 - `ROADMAP.md` - current priorities and verification status
-- [Docker Compose guide for 1.0.10](https://github.com/Kaan88/newsqueue/blob/v1.0.10/app/DOCKER.md) - installation and operations
+- [Docker Compose guide for 1.0.10](https://github.com/Kaan88/mdnewz/blob/v1.0.10/app/DOCKER.md) - installation and operations
 - `app/web/QA_REPORT.md` - theme, layout and functionality verification
 - `app/MECHANICS.md` - measured behaviour and function addresses from the
   original binary

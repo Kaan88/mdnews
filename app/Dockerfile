@@ -1,6 +1,6 @@
-# NewsQueue headless server: engine, JSON API and the egui web UI on 8480.
+# mdnewz headless server: engine, JSON API and the egui web UI on 8480.
 #
-#   docker build -t newsqueue .            (run in app/)
+#   docker build -t mdnewz .            (run in app/)
 #   docker compose up -d                   (see compose.yaml)
 #
 # Volumes: /config (settings, queue, history, stats, logs), /downloads
@@ -19,14 +19,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends libssl-dev pkg-
     && cargo install wasm-bindgen-cli --version 0.2.130 --locked
 WORKDIR /src
 COPY . .
-RUN cargo build --locked --release -p newsqueue-server \
-    && cargo build --locked --release -p newsqueue-web --target wasm32-unknown-unknown \
+RUN cargo build --locked --release -p mdnewz-server \
+    && cargo build --locked --release -p mdnewz-web --target wasm32-unknown-unknown \
     && mkdir -p /out/web/pkg \
     && wasm-bindgen --target web --no-typescript --out-dir /out/web/pkg \
-        target/wasm32-unknown-unknown/release/newsqueue-web.wasm \
+        target/wasm32-unknown-unknown/release/mdnewz-web.wasm \
     && cp web/index.html /out/web/ \
     && cp assets/fonts/*LICENSE.txt /out/web/ \
-    && cp target/release/newsqueue-server /out/
+    && cp target/release/mdnewz-server /out/
 
 FROM debian:trixie-slim
 # unrar lives in non-free; 7zip covers 7z/ZIP; par2 verifies and repairs.
@@ -35,15 +35,15 @@ RUN sed -i 's/^Components: main$/Components: main non-free/' /etc/apt/sources.li
     && apt-get install -y --no-install-recommends ca-certificates libssl3t64 tzdata unrar 7zip par2 util-linux \
     && rm -rf /var/lib/apt/lists/*
 # The server finds the web UI in `web` beside its executable.
-COPY --from=build /out/ /opt/newsqueue/
+COPY --from=build /out/ /opt/mdnewz/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
-    && ln -s /opt/newsqueue/newsqueue-server /usr/local/bin/newsqueue-server
+    && ln -s /opt/mdnewz/mdnewz-server /usr/local/bin/mdnewz-server
 ENV NQ_CONFIG=/config NQ_BIND=0.0.0.0:8480 PUID=1000 PGID=1000
 VOLUME ["/config", "/downloads", "/incomplete", "/watch"]
 EXPOSE 8480
 HEALTHCHECK --interval=30s --timeout=6s --start-period=10s --retries=3 \
-    CMD ["newsqueue-server", "--health-check"]
+    CMD ["mdnewz-server", "--health-check"]
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 # NQ_API_KEY must be set: the server refuses a non-loopback address without one.
-CMD ["newsqueue-server", "--config", "/config"]
+CMD ["mdnewz-server", "--config", "/config"]

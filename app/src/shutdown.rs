@@ -63,7 +63,7 @@ impl Plan {
         match self {
             Self::Command { program, args } => format!("{program} {}", args.join(" ")),
             Self::Suspend => "SetSuspendState(0, 0, 0)".into(),
-            Self::ExitApplication => "Exit NewsQueue".into(),
+            Self::ExitApplication => "Exit mdnewz".into(),
         }
     }
 }

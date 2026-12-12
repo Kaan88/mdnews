@@ -1,4 +1,4 @@
-//! NewsQueue engine. Everything here is free of UI and Win32 code so it builds
+//! mdnewz engine. Everything here is free of UI and Win32 code so it builds
 //! on Windows and Linux; front ends (the egui desktop app, later the web
 //! server) depend on it.
 

@@ -14,7 +14,7 @@ fn measure(window: HWND) -> Value {
         let mut pc = [0u16; 128];
         let n = GetClassNameW(parent, &mut pc);
         let parent_class = String::from_utf16_lossy(&pc[..n.max(0) as usize]);
-        if !matches!(parent_class.as_str(), "NQDlg" | "NQPanel" | "NQTabPanel" | "NewsQueueMain" | "NewsQueuePage") { return TRUE; }
+        if !matches!(parent_class.as_str(), "NQDlg" | "NQPanel" | "NQTabPanel" | "mdnewzMain" | "mdnewzPage") { return TRUE; }
         let mut r = RECT::default();
         let mut pr = RECT::default();
         let _ = GetWindowRect(h, &mut r);

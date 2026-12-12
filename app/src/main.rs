@@ -1,12 +1,12 @@
-//! NewsQueue desktop: native Win32 front end (common controls v6) over the
-//! engine in `newsqueue-core`.
+//! mdnewz desktop: native Win32 front end (common controls v6) over the
+//! engine in `mdnewz-core`.
 //!
 //! The engine runs on its own thread (`EngineHost`); this window sends
 //! `Command`s and redraws from the `Snapshot` on a timer, so downloads keep
 //! running while the window is minimized or hidden in the tray.
 //!
 //! ```text
-//! newsqueue [--config DIR] [--screenshot out.png | --ui-smoke] [file.nzb ...]
+//! mdnewz [--config DIR] [--screenshot out.png | --ui-smoke] [file.nzb ...]
 //! ```
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![allow(clippy::all, non_snake_case)]
@@ -29,13 +29,13 @@ mod shutdown;
 mod tray;
 mod update;
 
-pub use newsqueue_core::model;
+pub use mdnewz_core::model;
 
-use newsqueue_core::command::{Command, MoveDir};
-use newsqueue_core::engine::{Engine, Event};
-use newsqueue_core::host::{EngineHost, TICK_INTERVAL};
-use newsqueue_core::model::*;
-use newsqueue_core::snapshot::{EngineHandle, Snapshot};
+use mdnewz_core::command::{Command, MoveDir};
+use mdnewz_core::engine::{Engine, Event};
+use mdnewz_core::host::{EngineHost, TICK_INTERVAL};
+use mdnewz_core::model::*;
+use mdnewz_core::snapshot::{EngineHandle, Snapshot};
 use queue::{Bar, Row};
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -233,12 +233,12 @@ fn refresh_soon() {
 fn install_crash_log() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let dir = newsqueue_core::model::app_base().join("log");
+        let dir = mdnewz_core::model::app_base().join("log");
         let _ = std::fs::create_dir_all(&dir);
         let text = format!(
-            "[{}] NewsQueue {} panicked: {}\n{}\n\n",
+            "[{}] mdnewz {} panicked: {}\n{}\n\n",
             chrono_free_now(),
-            newsqueue_core::model::VERSION,
+            mdnewz_core::model::VERSION,
             info,
             std::backtrace::Backtrace::force_capture()
         );
@@ -375,7 +375,7 @@ fn main() {
 static WEB_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The "Web access" setting: serves the JSON API and the egui web UI of
-/// `newsqueue-server` from this process, on the engine handle the window
+/// `mdnewz-server` from this process, on the engine handle the window
 /// uses. Started once; turning it off takes effect after a restart.
 pub fn start_web_access(on: bool, bind: &str, key: &str) {
     use std::sync::atomic::Ordering::Relaxed;
@@ -392,8 +392,8 @@ pub fn start_web_access(on: bool, bind: &str, key: &str) {
     if api_key.is_none() && !addr.ip().is_loopback() {
         return log(format!("Web access not started: {addr} needs a password (Setup, Miscellaneous #3)."));
     }
-    let web_dir = newsqueue_server::web_dir(None);
-    match newsqueue_server::spawn(addr, newsqueue_server::Api { handle, api_key, web_dir: web_dir.clone() }) {
+    let web_dir = mdnewz_server::web_dir(None);
+    match mdnewz_server::spawn(addr, mdnewz_server::Api { handle, api_key, web_dir: web_dir.clone() }) {
         Ok(()) => {
             WEB_RUNNING.store(true, Relaxed);
             let ui_note = if web_dir.is_some() { "" } else { " (no web UI files found; API only)" };
@@ -408,7 +408,7 @@ pub fn start_web_access(on: bool, bind: &str, key: &str) {
 
 /// Sample queue, log, PAR2 and RSS data for screenshots, with neutral paths.
 fn demo_engine() -> Engine {
-    newsqueue_core::engine::showcase_engine()
+    mdnewz_core::engine::showcase_engine()
 }
 
 fn take_screenshot(main: HWND, path: &str) -> i32 {
@@ -634,8 +634,8 @@ fn toolbar(parent: HWND, size: i32, items: &[Option<Tb>], text: bool) -> HWND {
 
 fn create_main() -> HWND {
     unsafe {
-        register(w!("NewsQueueMain"), Some(main_proc), GetSysColorBrush(COLOR_BTNFACE));
-        register(w!("NewsQueuePage"), Some(page_proc), HBRUSH::default());
+        register(w!("mdnewzMain"), Some(main_proc), GetSysColorBrush(COLOR_BTNFACE));
+        register(w!("mdnewzPage"), Some(page_proc), HBRUSH::default());
         let wa = work_area();
         let cw = (SAVED_WIDTH as i32).min((wa.right - wa.left) * 96 / DPI.load(std::sync::atomic::Ordering::Relaxed) as i32 - 24);
         let ch = (SAVED_HEIGHT as i32).min((wa.bottom - wa.top) * 96 / DPI.load(std::sync::atomic::Ordering::Relaxed) as i32 - 60);
@@ -645,7 +645,7 @@ fn create_main() -> HWND {
         let y = wa.top + ((wa.bottom - wa.top) - oh).max(0) / 2;
         // An unshown owner keeps screenshot/smoke windows out of the taskbar.
         let owner = ui(|u| u.demo).then(|| mkpx("STATIC", "", WS_POPUP.0, WS_EX_TOOLWINDOW.0, 0, 0, 0, 0, None, 0));
-        let main = mkpx("NewsQueueMain", &format!("{APP_NAME} {VERSION}"), style, WS_EX_ACCEPTFILES.0, x, y, ow, oh, owner, 0);
+        let main = mkpx("mdnewzMain", &format!("{APP_NAME} {VERSION}"), style, WS_EX_ACCEPTFILES.0, x, y, ow, oh, owner, 0);
         DragAcceptFiles(main, true);
         let _ = SetMenu(main, Some(menu_bar()));
         let tb = toolbar(
@@ -671,7 +671,7 @@ fn create_main() -> HWND {
                 None,
                 Some(Tb(ID_HOME, "home", "Home", "Project home page", false)),
                 Some(Tb(ID_VERSION, "version", "Version?", "Check for a new version", false)),
-                Some(Tb(ID_ABOUT, "about", "About", "About NewsQueue", false)),
+                Some(Tb(ID_ABOUT, "about", "About", "About mdnewz", false)),
                 Some(Tb(ID_NOTES, "notes", "Notes", "Notes", false)),
                 Some(Tb(ID_STATS, "stats", "Stats", "Statistics and download history", false)),
                 Some(Tb(ID_TRAY, "tray", "To tray", "Minimize to the tray", false)),
@@ -690,7 +690,7 @@ fn create_main() -> HWND {
         }
         let mut pages = [HWND::default(); 4];
         for (i, p) in pages.iter_mut().enumerate() {
-            *p = mkpx("NewsQueuePage", "", sty!(WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS), WS_EX_CONTROLPARENT.0, 0, 0, 10, 10, Some(main), 10 + i as i32);
+            *p = mkpx("mdnewzPage", "", sty!(WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS), WS_EX_CONTROLPARENT.0, 0, 0, 10, 10, Some(main), 10 + i as i32);
         }
         // Queue page.
         let pq = pages[0];
@@ -866,7 +866,7 @@ fn menu_bar() -> HMENU {
             ],
         ),
         ("&Tools", &[(ID_SETUP, "&Setup...\tCtrl+S"), (ID_RSS_FEEDS, "&RSS feeds..."), SEP, (ID_SCHEDULER, "Use the s&cheduler"), (ID_SHUTDOWN, "Shut &down when done...")]),
-        ("&Help", &[(ID_HOME, "&Home page"), (ID_VERSION, "Check for &updates..."), SEP, (ID_ABOUT, "&About NewsQueue")]),
+        ("&Help", &[(ID_HOME, "&Home page"), (ID_VERSION, "Check for &updates..."), SEP, (ID_ABOUT, "&About mdnewz")]),
     ];
     unsafe {
         let bar = CreateMenu().unwrap_or_default();
@@ -1921,7 +1921,7 @@ pub fn add_nzb(path: String, paused: bool) {
     }
 }
 
-fn selected() -> Option<newsqueue_core::snapshot::QueueRow> {
+fn selected() -> Option<mdnewz_core::snapshot::QueueRow> {
     ui(|u| u.sel.and_then(|(id, _)| u.snap.queue.iter().find(|c| c.id == id).cloned()))
 }
 
@@ -2237,7 +2237,7 @@ fn tick_shutdown(h: HWND) {
                 Ok(shutdown::ShutdownOutcome::Executed(d)) => with_engine(|e| e.log("Shutdown", &format!("{}: {d}", action.label()))),
                 Ok(shutdown::ShutdownOutcome::Mocked(d)) => with_engine(|e| e.log("Shutdown", &format!("{} simulated: {d}", action.label()))),
                 Ok(shutdown::ShutdownOutcome::ExitApplication) => {
-                    with_engine(|e| e.log("Shutdown", "Exiting NewsQueue."));
+                    with_engine(|e| e.log("Shutdown", "Exiting mdnewz."));
                     request_exit();
                 }
                 Err(err) => {

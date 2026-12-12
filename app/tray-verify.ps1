@@ -4,15 +4,15 @@
 # and close hide the window (SW_HIDE), which also drops its taskbar button.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$exe = Join-Path $root 'target\debug\newsqueue.exe'
+$exe = Join-Path $root 'target\debug\mdnewz-win32.exe'
 if (-not (Test-Path $exe)) { throw "Build first: $exe is missing" }
-if (Get-Process newsqueue -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) {
-    throw 'Close the running debug NewsQueue before running this check.'
+if (Get-Process mdnewz -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) {
+    throw 'Close the running debug mdnewz before running this check.'
 }
-$config = Join-Path $env:TEMP ('newsqueue-tray-verify-' + [Guid]::NewGuid().ToString('N'))
+$config = Join-Path $env:TEMP ('mdnewz-tray-verify-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $config | Out-Null
-$queue = Join-Path $config 'newsqueue-queue.json'
-$settings = Join-Path $config 'newsqueue-settings.json'
+$queue = Join-Path $config 'mdnewz-queue.json'
+$settings = Join-Path $config 'mdnewz-settings.json'
 $cfg = [ordered]@{
     minimize_to_tray = $true; minimize_to_tray_on_close = $true; tray_balloon = $true; speed_in_tray = $true
     autosave_minutes = 1; check_version_minutes = 0; startup_connect = $false
@@ -57,7 +57,7 @@ function Get-TaskbarButton {
         $buttons = $rootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
         for ($i = 0; $i -lt $buttons.Count; $i++) {
             $element = $buttons.Item($i)
-            if ($element.Current.Name -like '*newsqueue.exe*' -and
+            if ($element.Current.Name -like '*mdnewz-win32.exe*' -and
                 $element.Current.ClassName -like '*Taskbar*') {
                 return $element.Current.Name
             }
@@ -82,8 +82,8 @@ function Find-Own([string]$cls, [string]$title) {
 }
 
 $before = if (Test-Path $queue) { (Get-Item $queue).LastWriteTimeUtc } else { [DateTime]::MinValue }
-$tipFile = Join-Path $env:TEMP 'newsqueue-tray-tip.txt'
-$balloonFile = Join-Path $env:TEMP 'newsqueue-tray-balloon.txt'
+$tipFile = Join-Path $env:TEMP 'mdnewz-tray-tip.txt'
+$balloonFile = Join-Path $env:TEMP 'mdnewz-tray-balloon.txt'
 Remove-Item -LiteralPath $tipFile -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $balloonFile -Force -ErrorAction SilentlyContinue
 $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -104,14 +104,14 @@ try {
     $main = [IntPtr]::Zero
     for ($i = 0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 200
-        $main = Find-Own $null 'NewsQueue 1.0.8'
+        $main = Find-Own $null 'mdnewz 1.0.8'
         if ($main -ne [IntPtr]::Zero) { break }
     }
     if ($main -eq [IntPtr]::Zero) { throw 'main window not found' }
     $tray = [IntPtr]::Zero
     for ($i = 0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 200
-        $tray = Find-Own 'NewsQueueTrayWindow' 'NewsQueue Tray'
+        $tray = Find-Own 'mdnewzTrayWindow' 'mdnewz Tray'
         if ($tray -ne [IntPtr]::Zero) { break }
     }
     if ($tray -eq [IntPtr]::Zero) { throw 'tray window not found (Shell_NotifyIcon failed)' }
@@ -132,7 +132,7 @@ try {
         }
     }
     if (-not $tooltip) { throw 'tray tooltip was not updated' }
-    if ($tooltip -notlike 'NewsQueue 1.0.8*MiB/s*') { throw "unexpected tray tooltip: $tooltip" }
+    if ($tooltip -notlike 'mdnewz 1.0.8*MiB/s*') { throw "unexpected tray tooltip: $tooltip" }
     Write-Output "tray tooltip='$tooltip'"
 
     # The balloon test message asks the tray thread to issue a real
@@ -148,7 +148,7 @@ try {
     }
     if ($balloonLines.Count -lt 3) { throw 'tray balloon was not recorded' }
     if ([int]$balloonLines[0] -eq 0) { throw 'Shell_NotifyIcon rejected the balloon request' }
-    if ($balloonLines[1] -ne 'NewsQueue' -or $balloonLines[2] -ne 'Tray balloon test') {
+    if ($balloonLines[1] -ne 'mdnewz' -or $balloonLines[2] -ne 'Tray balloon test') {
         throw "unexpected balloon content: $($balloonLines[1]) / $($balloonLines[2])"
     }
     Write-Output "tray balloon result=$($balloonLines[0]) title='$($balloonLines[1])' text='$($balloonLines[2])'"

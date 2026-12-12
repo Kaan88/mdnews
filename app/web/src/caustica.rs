@@ -2,7 +2,7 @@
 //! The raster atlas, gradients, inset fields and IBM Plex families are retained.
 //! Web adapters at the end preserve the existing application geometry; the light
 //! accent is deepened for text contrast. Classic never calls this renderer.
-#![allow(dead_code)] // The whole Caustica widget set is kept; NewsQueue uses part of it.
+#![allow(dead_code)] // The whole Caustica widget set is kept; mdnewz uses part of it.
 use egui::{Color32, Pos2, Rect, Response, Sense, Shape, Ui, Vec2, pos2, vec2};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 /// The accent, Caustica teal `#60CAD8`.
 
 // ---------------------------------------------------------------------------------------------
-// Light or dark. NewsQueue adds a light variant of the board; every colour below is a pair.
+// Light or dark. mdnewz adds a light variant of the board; every colour below is a pair.
 
 static LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// True while the light variant is in use.

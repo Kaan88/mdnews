@@ -1,6 +1,6 @@
 # Removed features
 
-These parts of AltBinz 0.48.4 were cut from NewsQueue on purpose. Old settings
+These parts of AltBinz 0.48.4 were cut from mdnewz on purpose. Old settings
 files still load; the removed keys are ignored.
 
 ## 2026-11-18 — global search

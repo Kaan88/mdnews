@@ -229,8 +229,8 @@ unsafe fn run_tray() {
         return;
     }
 
-    let class_name = wide("NewsQueueTrayWindow");
-    let window_title = wide("NewsQueue Tray");
+    let class_name = wide("mdnewzTrayWindow");
+    let window_title = wide("mdnewz Tray");
     let instance = GetModuleHandleW(std::ptr::null());
     let window_class = WNDCLASSW {
         style: 0,
@@ -307,7 +307,7 @@ unsafe extern "system" fn tray_window_proc(
         return 0;
     }
     if message == WM_TRAY_TEST_BALLOON {
-        notify("NewsQueue", "Tray balloon test");
+        notify("mdnewz", "Tray balloon test");
         return 0;
     }
     if message == WM_TRAY {
@@ -348,7 +348,7 @@ unsafe fn show_tray_menu(hwnd: isize) {
     if menu == 0 {
         return;
     }
-    let show = wide("Show NewsQueue");
+    let show = wide("Show mdnewz");
     let exit = wide("Exit");
     AppendMenuW(menu, MF_STRING, 1, show.as_ptr());
     AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());

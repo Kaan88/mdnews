@@ -91,7 +91,7 @@ fn set_folder(dlg: &IFileDialog, start: &str) {
     }
 }
 
-const FOLDERS_FILE: &str = "newsqueue-picker-folders.json";
+const FOLDERS_FILE: &str = "mdnewz-picker-folders.json";
 
 fn folders_at(file: &Path) -> BTreeMap<String,String> {
     std::fs::read(file).ok().and_then(|bytes|serde_json::from_slice(&bytes).ok()).unwrap_or_default()

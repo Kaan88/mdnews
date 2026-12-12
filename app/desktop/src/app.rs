@@ -1,0 +1,660 @@
+//! The window: the host's events turned into calls on the model in `ui.rs`, and the
+//! engine's snapshots taken in on a timer.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use mdnewz_core::command::Command;
+use mdnewz_core::model::HOME_URL;
+use mdnewz_core::snapshot::EngineHandle;
+use mdshared_ui::chrome::WinButton;
+use mdshared_ui::gfx::{Painter, Rect};
+use mdshared_ui::host::{App, Button, Cx, Event, KeyPress};
+use mdshared_ui::keys::KeyName;
+use mdshared_ui::menu_strip::Outcome;
+use mdshared_ui::platform;
+use mdshared_ui::press;
+use mdshared_ui::rows::Nav;
+use mdshared_ui::splitter::Axis;
+use mdshared_ui::submenu::{self, Cascade};
+use mdshared_ui::table::{HeaderHit, HeaderRelease};
+use mdshared_ui::theme::{DARK, LIGHT};
+
+use crate::ui::{Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
+
+/// How often the window takes the engine's newest snapshot.
+const REFRESH: Duration = Duration::from_millis(250);
+/// How long a short note stays.
+const NOTE_FOR: Duration = Duration::from_secs(4);
+
+pub struct Window {
+    pub ui: Ui,
+    engine: EngineHandle,
+    seq: u64,
+    blink: Option<Duration>,
+    /// The header's columns menu, while it is open.
+    columns: Option<Cascade<ColumnCmd>>,
+    /// The list whose header a press is on (moving or resizing a column).
+    header_press: Option<ListId>,
+    split_drag: bool,
+    pointer: (f32, f32),
+}
+
+impl Window {
+    pub fn new(engine: EngineHandle, dark: bool) -> Window {
+        let snap = engine.snapshot();
+        let seq = snap.seq;
+        Window {
+            ui: Ui::new(if dark { DARK } else { LIGHT }, snap),
+            engine,
+            seq,
+            blink: platform::caret_blink_time(),
+            columns: None,
+            header_press: None,
+            split_drag: false,
+            pointer: (0.0, 0.0),
+        }
+    }
+
+    fn env(&self, cx: &Cx<'_, ()>, caret_on: bool) -> Env {
+        let (w, h) = cx.size();
+        Env { w, h, focused: cx.focused(), maximized: cx.maximized(), high_contrast: cx.high_contrast(), now: cx.now(), caret_on }
+    }
+
+    fn send(&mut self, commands: Vec<Command>) {
+        if commands.is_empty() {
+            return;
+        }
+        for c in commands {
+            self.engine.send(c);
+        }
+    }
+
+    fn refresh(&mut self, cx: &mut Cx<'_, ()>) {
+        let snap = self.engine.snapshot();
+        if snap.seq != self.seq {
+            self.seq = snap.seq;
+            self.ui.set_snapshot(snap);
+            cx.request_redraw_all();
+        }
+        if let Some((_, at)) = &self.ui.note {
+            if cx.now().duration_since(*at) > NOTE_FOR {
+                self.ui.note = None;
+                cx.request_redraw_all();
+            }
+        }
+    }
+
+    /// Runs a command of the window.
+    fn run(&mut self, cx: &mut Cx<'_, ()>, cmd: Cmd) {
+        self.ui.menu = None;
+        match cmd {
+            Cmd::Exit => cx.exit(),
+            Cmd::ImportNzb => {
+                let start = self.download_dir();
+                for p in platform::pick_files(start.as_deref(), "NZB files", &["nzb"]) {
+                    self.send(vec![Command::AddNzbFile(p.to_string_lossy().into_owned(), false)]);
+                }
+            }
+            Cmd::OpenDownloadFolder => {
+                if let Some(dir) = self.download_dir() {
+                    let _ = platform::reveal_in_file_manager(&dir);
+                }
+            }
+            Cmd::OpenFolder => {
+                if let Some(c) = self.ui.selected().first() {
+                    let dir = PathBuf::from(&c.folder);
+                    let _ = platform::reveal_in_file_manager(&dir);
+                }
+            }
+            Cmd::Home => {
+                let _ = platform::open_url(HOME_URL);
+            }
+            Cmd::Tab(t) => self.ui.tab = t,
+            Cmd::LowerPane => {
+                self.ui.lower_shown = !self.ui.lower_shown;
+                let on = self.ui.lower_shown;
+                self.send(vec![Command::MergeSettings(serde_json::json!({ "thread_list_visible": on }))]);
+            }
+            Cmd::SelectAll => {
+                let id = self.focused_list();
+                let l = self.ui.list_mut(id);
+                l.sel.select_all(l.count);
+            }
+            Cmd::Filter => {
+                self.ui.filter_focused = true;
+                self.ui.filter.field_mut().select_all();
+            }
+            Cmd::Columns => {
+                let id = self.ui.shown_lists()[0];
+                let l = self.ui.list(id);
+                self.columns = Some(self.ui.columns_menu(id, l.header.x + 40.0, l.header.bottom()));
+            }
+            Cmd::SpeedMenu => self.ui.menu = Some(self.ui.speed_menu()),
+            Cmd::Submenu => {}
+            other => {
+                if let Some(d) = self.ui.dialog_for(other) {
+                    self.ui.dialog = Some(d);
+                    self.ui.filter_focused = false;
+                } else {
+                    let commands = self.ui.engine_commands(other);
+                    self.send(commands);
+                }
+            }
+        }
+        cx.request_redraw_all();
+    }
+
+    fn download_dir(&self) -> Option<PathBuf> {
+        let dir = self.ui.snap.settings.get("download_dir").and_then(|v| v.as_str()).unwrap_or("");
+        (!dir.is_empty()).then(|| PathBuf::from(dir))
+    }
+
+    /// The list the keyboard works on.
+    fn focused_list(&self) -> ListId {
+        self.ui.shown_lists()[0]
+    }
+
+    fn close_dialog(&mut self, cx: &mut Cx<'_, ()>, ok: bool) {
+        if let Some(d) = self.ui.dialog.take() {
+            if ok {
+                let commands = Ui::dialog_commands(&d.pending, &d.value());
+                if let Pending::Delete(ids) = &d.pending {
+                    let n = ids.len();
+                    self.ui.queue.sel.reset();
+                    self.ui.say(if n == 1 { "Removed from the queue".to_string() } else { format!("Removed {n} collections") }, cx.now());
+                }
+                self.send(commands);
+            }
+        }
+        cx.request_redraw_all();
+    }
+
+    fn dialog_event(&mut self, cx: &mut Cx<'_, ()>, event: &Event) {
+        let Some(d) = &mut self.ui.dialog else { return };
+        if let Some(f) = &mut d.field {
+            let r = d.field_rect;
+            if f.on_event(cx, &mut d.input, r, true, event).taken() {
+                cx.request_redraw_all();
+                return;
+            }
+        }
+        match event {
+            Event::Key(KeyPress { name: Some(KeyName::Enter), .. }) => self.close_dialog(cx, true),
+            Event::Key(KeyPress { name: Some(KeyName::Escape), .. }) | Event::CloseRequested => self.close_dialog(cx, false),
+            Event::PointerMove { x, y } => self.hover(cx, *x, *y),
+            Event::Press { x, y, button: Button::Left, .. } => {
+                let env = self.env(cx, false);
+                self.ui.pressed = self.ui.hit(&env, *x, *y);
+                cx.request_redraw_all();
+            }
+            Event::Release { x, y, button: Button::Left } => {
+                let env = self.env(cx, false);
+                let hit = self.ui.hit(&env, *x, *y);
+                if let (Some(Hot::DialogButton(i)), true) = (hit, hit == self.ui.pressed) {
+                    self.close_dialog(cx, i == 0);
+                }
+                self.ui.pressed = None;
+                cx.request_redraw_all();
+            }
+            _ => {}
+        }
+    }
+
+    fn hover(&mut self, cx: &mut Cx<'_, ()>, x: f32, y: f32) {
+        self.pointer = (x, y);
+        let env = self.env(cx, false);
+        let hot = self.ui.hit(&env, x, y);
+        if hot != self.ui.hot {
+            self.ui.hot = hot;
+            cx.request_redraw_all();
+        }
+        let cursor = match hot {
+            Some(Hot::Split) => mdshared_ui::cursor::Cursor::ResizeNs,
+            Some(Hot::Header(_, h)) => mdshared_ui::cursor::of_header(Some(h)).unwrap_or_default(),
+            Some(Hot::Filter) => mdshared_ui::cursor::Cursor::Text,
+            _ => mdshared_ui::cursor::Cursor::Default,
+        };
+        cx.set_cursor(cursor);
+    }
+
+    fn press(&mut self, cx: &mut Cx<'_, ()>, x: f32, y: f32, button: Button, clicks: u32) {
+        let env = self.env(cx, false);
+        let hit = self.ui.hit(&env, x, y);
+        self.ui.pressed = hit;
+        if hit != Some(Hot::Filter) {
+            self.ui.filter_focused = false;
+        }
+        match (hit, button) {
+            (Some(Hot::Title), Button::Left) if clicks >= 2 => cx.title_double_click(),
+            (Some(Hot::Title), Button::Left) => cx.drag_window(),
+            (Some(Hot::Speed), Button::Left) => self.run(cx, Cmd::SpeedMenu),
+            (Some(Hot::Tab(i)), Button::Left) => self.ui.tab = TABS[i],
+            (Some(Hot::Lower(i)), Button::Left) => self.ui.lower = i,
+            (Some(Hot::Split), Button::Left) => {
+                self.split_drag = self.ui.split.press(self.ui.split_area, Axis::Vertical, x, y);
+            }
+            (Some(Hot::Header(id, _)), Button::Left) => {
+                let l = self.ui.list_mut(id);
+                let header = l.header;
+                if l.table.press_movable(header, x, y).is_some() {
+                    self.header_press = Some(id);
+                }
+            }
+            (Some(Hot::Header(id, _)), Button::Right) => {
+                self.columns = Some(self.ui.columns_menu(id, x, y));
+            }
+            (Some(Hot::Row(id, i)), Button::Left | Button::Right) => {
+                let mods = cx.mods();
+                let l = self.ui.list_mut(id);
+                if button == Button::Right {
+                    l.sel.context(i);
+                } else {
+                    l.sel.click(i, mods);
+                }
+                if id == ListId::Queue {
+                    self.ui.files.scroll = 0.0;
+                    self.ui.rebuild();
+                    if button == Button::Right {
+                        self.ui.menu = Some(self.ui.queue_menu(x, y));
+                    } else if clicks >= 2 {
+                        let paused = self.ui.current().is_some_and(|c| c.status == Some(mdnewz_core::model::ItemStatus::Paused));
+                        self.run(cx, if paused { Cmd::Resume } else { Cmd::Hold });
+                    }
+                }
+            }
+            (None, Button::Right) if self.ui.list_at(x, y) == Some(ListId::Queue) => {
+                self.ui.queue.sel.reset();
+                self.ui.menu = Some(self.ui.queue_menu(x, y));
+            }
+            _ => {}
+        }
+        cx.request_redraw_all();
+    }
+
+    fn release(&mut self, cx: &mut Cx<'_, ()>, x: f32, y: f32) {
+        let env = self.env(cx, false);
+        let hit = self.ui.hit(&env, x, y);
+        if self.split_drag {
+            self.ui.split.release();
+            self.split_drag = false;
+        }
+        if let Some(id) = self.header_press.take() {
+            let l = self.ui.list_mut(id);
+            let header = l.header;
+            if let HeaderRelease::Click(k) = l.table.release_at(header, x, y) {
+                l.table.toggle_sort(k);
+                self.ui.rebuild();
+            }
+        }
+        if hit == self.ui.pressed {
+            match hit {
+                Some(Hot::Caption(b)) => match b {
+                    WinButton::Close => cx.exit(),
+                    WinButton::Max => cx.toggle_maximize(),
+                    WinButton::Min => cx.minimize(),
+                },
+                Some(Hot::Tool(t)) if !self.tool_disabled(t) => self.run(cx, t.cmd()),
+                _ => {}
+            }
+        }
+        self.ui.pressed = None;
+        cx.request_redraw_all();
+    }
+
+    fn tool_disabled(&self, t: Tool) -> bool {
+        match t {
+            Tool::Resume | Tool::Hold | Tool::Up | Tool::Down | Tool::Delete => self.ui.queue.sel.is_empty(),
+            Tool::Par2Start => self.ui.par2.sel.cursor().is_none(),
+            _ => false,
+        }
+    }
+
+    /// A key no menu, dialog or field took.
+    fn key(&mut self, cx: &mut Cx<'_, ()>, k: &KeyPress) {
+        let m = k.mods;
+        let Some(name) = k.name.clone() else { return };
+        let cmd = match (name.clone(), m.ctrl, m.shift, m.alt) {
+            (KeyName::F(1), false, false, false) => Some(Cmd::Pause),
+            (KeyName::F(9), false, false, false) => Some(Cmd::LowerPane),
+            (KeyName::Char('o'), true, false, false) => Some(Cmd::ImportNzb),
+            (KeyName::Char('d'), true, false, false) => Some(Cmd::Resume),
+            (KeyName::Char('p'), true, false, false) => Some(Cmd::Hold),
+            (KeyName::Char('e'), true, false, false) => Some(Cmd::NotYet("Export NZB")),
+            (KeyName::Char('s'), true, false, false) => Some(Cmd::NotYet("Setup")),
+            (KeyName::Char('a'), true, false, false) => Some(Cmd::SelectAll),
+            (KeyName::Char('f'), true, false, false) => Some(Cmd::Filter),
+            (KeyName::Up, true, false, false) if self.ui.tab == Tab::Queue => Some(Cmd::Up),
+            (KeyName::Down, true, false, false) if self.ui.tab == Tab::Queue => Some(Cmd::Down),
+            (KeyName::Home, true, false, false) if self.ui.tab == Tab::Queue => Some(Cmd::Top),
+            (KeyName::End, true, false, false) if self.ui.tab == Tab::Queue => Some(Cmd::Bottom),
+            (KeyName::Delete, false, false, false) if self.ui.tab == Tab::Queue => Some(Cmd::Delete),
+            (KeyName::Tab, true, shift, false) => {
+                let i = self.ui.tab.index();
+                Some(Cmd::Tab(TABS[if shift { (i + 3) % 4 } else { (i + 1) % 4 }]))
+            }
+            (KeyName::Char(c @ '1'..='4'), true, false, false) => Some(Cmd::Tab(TABS[c as usize - '1' as usize])),
+            (KeyName::F(10), false, true, false) => {
+                self.context_from_keyboard(cx);
+                None
+            }
+            (KeyName::Enter, false, false, false) if self.ui.tab == Tab::Queue => {
+                let paused = self.ui.current().is_some_and(|c| c.status == Some(mdnewz_core::model::ItemStatus::Paused));
+                Some(if paused { Cmd::Resume } else { Cmd::Hold })
+            }
+            _ => None,
+        };
+        if let Some(cmd) = cmd {
+            self.run(cx, cmd);
+            return;
+        }
+        let nav = match name {
+            KeyName::Up => Some(Nav::Up),
+            KeyName::Down => Some(Nav::Down),
+            KeyName::Home => Some(Nav::Home),
+            KeyName::End => Some(Nav::End),
+            KeyName::PageUp => Some(Nav::PageUp),
+            KeyName::PageDown => Some(Nav::PageDown),
+            _ => None,
+        };
+        if let Some(nav) = nav {
+            let id = self.focused_list();
+            if self.ui.list_mut(id).nav(nav, m.shift) {
+                self.ui.rebuild();
+                cx.request_redraw_all();
+            }
+        }
+    }
+
+    fn context_from_keyboard(&mut self, cx: &mut Cx<'_, ()>) {
+        if self.ui.tab != Tab::Queue {
+            return;
+        }
+        let l = &self.ui.queue;
+        let row = l.sel.cursor().unwrap_or(0);
+        let r = l.rows().rect(l.body, row);
+        self.ui.menu = Some(self.ui.queue_menu(r.x + 40.0, r.bottom()));
+        cx.request_redraw_all();
+    }
+
+    fn act_menu(&mut self, cx: &mut Cx<'_, ()>, out: submenu::Outcome<Cmd>) -> bool {
+        match out {
+            submenu::Outcome::Chosen(cmd) => {
+                self.ui.menu = None;
+                self.run(cx, cmd);
+            }
+            submenu::Outcome::Close | submenu::Outcome::Outside => self.ui.menu = None,
+            submenu::Outcome::Changed => {}
+            _ => return false,
+        }
+        cx.request_redraw_all();
+        true
+    }
+
+    fn act_columns(&mut self, cx: &mut Cx<'_, ()>, out: submenu::Outcome<ColumnCmd>) -> bool {
+        match out {
+            submenu::Outcome::Chosen(ColumnCmd(id, choice)) => {
+                self.columns = None;
+                self.ui.list_mut(id).table.apply_choice(choice);
+            }
+            submenu::Outcome::Close | submenu::Outcome::Outside => self.columns = None,
+            submenu::Outcome::Changed => {}
+            _ => return false,
+        }
+        cx.request_redraw_all();
+        true
+    }
+
+    fn act_strip(&mut self, cx: &mut Cx<'_, ()>, out: Outcome<Cmd>) -> bool {
+        match out {
+            Outcome::Ignored => return false,
+            Outcome::Chosen(cmd) => self.run(cx, cmd),
+            _ => {}
+        }
+        cx.request_redraw_all();
+        true
+    }
+
+    /// Gives the event to whatever pops up over the window first. True when it was taken.
+    fn popups(&mut self, cx: &mut Cx<'_, ()>, event: &Event) -> bool {
+        if let Some(m) = &mut self.columns {
+            let out = match event {
+                Event::PointerMove { x, y } => {
+                    if m.pointer(*x, *y, cx.now()) {
+                        cx.request_redraw_all();
+                    }
+                    return true;
+                }
+                Event::Press { x, y, .. } => m.click(*x, *y),
+                Event::Key(k) => match &k.name {
+                    Some(name) => m.key(name),
+                    None => return true,
+                },
+                Event::Wheel { dy, .. } => {
+                    let (x, y) = self.pointer;
+                    m.wheel(x, y, *dy);
+                    cx.request_redraw_all();
+                    return true;
+                }
+                Event::Wake(_) => {
+                    m.tick(cx.now());
+                    cx.request_redraw_all();
+                    return false;
+                }
+                Event::Release { .. } => return true,
+                _ => return false,
+            };
+            return self.act_columns(cx, out);
+        }
+        if let Some(m) = &mut self.ui.menu {
+            let out = match event {
+                Event::PointerMove { x, y } => {
+                    if m.pointer(*x, *y, cx.now()) {
+                        cx.request_redraw_all();
+                    }
+                    return true;
+                }
+                Event::Press { x, y, .. } => m.click(*x, *y),
+                Event::Key(k) => match &k.name {
+                    Some(name) => m.key(name),
+                    None => return true,
+                },
+                Event::Wheel { dy, .. } => {
+                    let (x, y) = self.pointer;
+                    m.wheel(x, y, *dy);
+                    cx.request_redraw_all();
+                    return true;
+                }
+                Event::Wake(_) => {
+                    m.tick(cx.now());
+                    cx.request_redraw_all();
+                    return false;
+                }
+                Event::Release { .. } => return true,
+                _ => return false,
+            };
+            return self.act_menu(cx, out);
+        }
+        // The menu bar.
+        let out = match event {
+            Event::PointerMove { x, y } => {
+                let o = self.ui.strip.route_pointer(*x, *y, cx.now());
+                if o.changed {
+                    cx.request_redraw_all();
+                }
+                return self.ui.strip.open().is_some();
+            }
+            Event::PointerLeave => {
+                self.ui.strip.pointer_left();
+                return false;
+            }
+            Event::Press { x, y, button: Button::Left, .. } => self.ui.strip.press(*x, *y),
+            Event::Press { .. } if self.ui.strip.open().is_some() => {
+                self.ui.strip.close();
+                Outcome::Changed
+            }
+            Event::Modifiers(m) => self.ui.strip.modifiers(*m),
+            Event::MenuKey { mods, .. } => self.ui.strip.modifiers(*mods),
+            Event::Key(k) if !self.ui.filter_focused || self.ui.strip.is_active() => match &k.name {
+                Some(name) => self.ui.strip.key(name, k.mods),
+                None => Outcome::Ignored,
+            },
+            Event::Wake(now) => {
+                self.ui.strip.tick(*now);
+                cx.request_redraw_all();
+                Outcome::Ignored
+            }
+            Event::Release { .. } if self.ui.strip.open().is_some() => return true,
+            _ => Outcome::Ignored,
+        };
+        self.act_strip(cx, out)
+    }
+
+    fn wake(&self, cx: &mut Cx<'_, ()>) {
+        let due = [
+            self.ui.strip.deadline(),
+            self.ui.menu.as_ref().and_then(Cascade::deadline),
+            self.columns.as_ref().and_then(Cascade::deadline),
+        ];
+        if let Some(at) = due.into_iter().flatten().min() {
+            cx.wake_at(at);
+        }
+    }
+}
+
+impl App for Window {
+    type Message = ();
+
+    fn start(&mut self, cx: &mut Cx<'_, ()>) {
+        cx.timer_at("refresh", Instant::now() + REFRESH);
+    }
+
+    fn timer_fired(&mut self, cx: &mut Cx<'_, ()>, name: &str) {
+        if name == "refresh" {
+            self.refresh(cx);
+            cx.timer_at("refresh", cx.now() + REFRESH);
+            return;
+        }
+        let r = self.ui.filter_rect;
+        if self.ui.filter.on_timer(cx, &mut self.ui.filter_input, r, name).taken() {
+            return;
+        }
+        if let Some(d) = &mut self.ui.dialog {
+            if let Some(f) = &mut d.field {
+                let r = d.field_rect;
+                f.on_timer(cx, &mut d.input, r, name);
+            }
+        }
+    }
+
+    fn event(&mut self, cx: &mut Cx<'_, ()>, event: Event) {
+        if press::is_lost(&event) {
+            self.ui.pressed = None;
+            self.header_press = None;
+            if self.split_drag {
+                self.ui.split.release();
+                self.split_drag = false;
+            }
+        }
+        match &event {
+            Event::CloseRequested if self.ui.dialog.is_none() => {
+                cx.exit();
+                return;
+            }
+            Event::Theme { dark } => {
+                self.ui.pal = if *dark { DARK } else { LIGHT };
+                cx.set_dark(*dark);
+                cx.request_redraw_all();
+            }
+            Event::Focus(_) | Event::Resize { .. } | Event::Scale(_) | Event::Contrast(_) => cx.request_redraw_all(),
+            Event::FileDropped(path) => {
+                if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("nzb")) {
+                    self.send(vec![Command::AddNzbFile(path.to_string_lossy().into_owned(), false)]);
+                    self.ui.say("NZB added to the queue", cx.now());
+                }
+                cx.request_redraw_all();
+            }
+            _ => {}
+        }
+        if self.ui.dialog.is_some() {
+            self.dialog_event(cx, &event);
+            self.wake(cx);
+            return;
+        }
+        if self.popups(cx, &event) {
+            self.wake(cx);
+            return;
+        }
+        // The filter field.
+        let r = self.ui.filter_rect;
+        let focused = self.ui.filter_focused;
+        let before = self.ui.filter.text().to_string();
+        let out = self.ui.filter.on_event(cx, &mut self.ui.filter_input, r, focused, &event);
+        if out == mdshared_ui::textfield::FieldOutcome::Focus {
+            self.ui.filter_focused = true;
+        }
+        if self.ui.filter.text() != before {
+            self.ui.queue.scroll = 0.0;
+            self.ui.rebuild();
+        }
+        if out.taken() {
+            cx.request_redraw_all();
+            return;
+        }
+        match event {
+            Event::PointerMove { x, y } => {
+                if self.split_drag {
+                    self.ui.split.drag(self.ui.split_area, Axis::Vertical, x, y);
+                    cx.request_redraw_all();
+                } else if let Some(id) = self.header_press {
+                    let l = self.ui.list_mut(id);
+                    let header = l.header;
+                    l.table.drag_to(header, x, y);
+                    cx.request_redraw_all();
+                } else {
+                    self.hover(cx, x, y);
+                }
+            }
+            Event::PointerLeave => {
+                self.ui.hot = None;
+                cx.request_redraw_all();
+            }
+            Event::Press { x, y, button, clicks } => self.press(cx, x, y, button, clicks),
+            Event::Release { x, y, .. } => self.release(cx, x, y),
+            Event::Wheel { dy, .. } => {
+                let (x, y) = self.pointer;
+                if let Some(id) = self.ui.list_at(x, y) {
+                    if self.ui.list_mut(id).wheel(dy) {
+                        cx.request_redraw_all();
+                    }
+                }
+            }
+            Event::Key(k) => {
+                if self.ui.filter_focused && k.name == Some(KeyName::Escape) {
+                    self.ui.filter_focused = false;
+                    cx.request_redraw_all();
+                } else if !self.ui.filter_focused || k.mods.ctrl || matches!(k.name, Some(KeyName::F(_))) {
+                    self.key(cx, &k);
+                }
+            }
+            _ => {}
+        }
+        self.wake(cx);
+    }
+
+    fn draw(&mut self, cx: &mut Cx<'_, ()>, p: &mut Painter, _damage: Rect) {
+        let caret_on = self.ui.filter_focused || self.ui.dialog.as_ref().is_some_and(|d| d.field.is_some());
+        let caret_on = if caret_on {
+            let field = match &mut self.ui.dialog {
+                Some(d) => d.field.as_mut().map(|f| f.field_mut()),
+                None => Some(self.ui.filter.field_mut()),
+            };
+            let focused = cx.focused();
+            field.is_some_and(|f| f.blink_caret(cx.anim(), "caret", self.blink, focused))
+        } else {
+            false
+        };
+        let env = self.env(cx, caret_on);
+        self.ui.draw(p, &env);
+    }
+}

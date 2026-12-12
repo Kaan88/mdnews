@@ -1,14 +1,14 @@
-//! The NewsQueue HTTP API (`Api`) and web UI files, shared by the
-//! `newsqueue-server` binary and the desktop app's "Web access" setting.
+//! The mdnewz HTTP API (`Api`) and web UI files, shared by the
+//! `mdnewz-server` binary and the desktop app's "Web access" setting.
 //! See the binary for the endpoint list.
 
-use newsqueue_core::command::{Command, MoveDir};
+use mdnewz_core::command::{Command, MoveDir};
 #[cfg(test)]
-use newsqueue_core::engine::Engine;
+use mdnewz_core::engine::Engine;
 #[cfg(test)]
-use newsqueue_core::host::EngineHost;
-use newsqueue_core::model::{app_base, parse_nzb, Settings, VERSION};
-use newsqueue_core::snapshot::EngineHandle;
+use mdnewz_core::host::EngineHost;
+use mdnewz_core::model::{app_base, parse_nzb, Settings, VERSION};
+use mdnewz_core::snapshot::EngineHandle;
 use std::io::Read;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -547,7 +547,7 @@ mod tests {
         assert_eq!(static_file(&dir, "/pkg/a.wasm").unwrap().1, "application/wasm");
         assert!(static_file(&dir, "/../secret.html").is_none());
         assert!(static_file(&dir, "/pkg//a.wasm").is_none());
-        assert!(static_file(&dir, "/newsqueue-settings.json").is_none());
+        assert!(static_file(&dir, "/mdnewz-settings.json").is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -581,8 +581,8 @@ mod tests {
     fn server_editor_round_trip_keeps_identity_after_removing_a_row() {
         let (mut host, api) = demo();
         host.settings.servers = vec![
-            newsqueue_core::model::Server { name:"first".into(), password:"first-secret".into(), ..Default::default() },
-            newsqueue_core::model::Server { name:"second".into(), password:"second-secret".into(), nic:"keep-interface".into(), ..Default::default() },
+            mdnewz_core::model::Server { name:"first".into(), password:"first-secret".into(), ..Default::default() },
+            mdnewz_core::model::Server { name:"second".into(), password:"second-secret".into(), nic:"keep-interface".into(), ..Default::default() },
         ];
         host.tick_local();
         let read = || -> Vec<serde_json::Value> { serde_json::from_slice(&api.route("GET","/api/servers",Some("k3y"),b"").body).unwrap() };
@@ -603,7 +603,7 @@ mod tests {
     #[test]
     fn servers_and_feeds_keep_passwords_private() {
         let (mut host, api) = demo();
-        host.settings.servers = vec![newsqueue_core::model::Server {
+        host.settings.servers = vec![mdnewz_core::model::Server {
             name: "main".into(),
             address: "news.example".into(),
             username: "u1".into(),
@@ -733,7 +733,7 @@ mod tests {
         let data: Vec<u8> = (0..=255u8).cycle().take(5000).collect();
         let port = mock_nntp("pay1@mock", yenc(&data, "payload.bin"));
         let mut settings = Settings::default();
-        settings.servers = vec![newsqueue_core::model::Server {
+        settings.servers = vec![mdnewz_core::model::Server {
             name: "mock".into(),
             address: "127.0.0.1".into(),
             port,

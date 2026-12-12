@@ -35,16 +35,19 @@ control. So the work is: separate the engine, then put a web UI in front of it.
 
 ```
 app/
-  core/      newsqueue-core: Engine, download, container, par2, unrar,
+  core/      mdnewz-core: Engine, download, container, par2, unrar,
              NZB parser, RSS, settings/queue/history/stats. No UI, no Win32.
-  src/       newsqueue (Windows, the root package): native Win32 GUI, tray,
-             shutdown, installer, self-update.
-  server/    newsqueue-server: the JSON API (library + binary). Docker image.
-  web/       newsqueue-web: the egui web UI (WebAssembly).
+  src/       mdnewz-win32 (Windows, the root package): the old native Win32
+             GUI, tray, shutdown, self-update. Kept building during the port.
+  desktop/   mdnewz: the window on the MD shared toolkit (Windows and Linux),
+             replacing the Win32 GUI screen by screen.
+  server/    mdnewz-server: the JSON API (library + binary). Docker image.
+  web/       mdnewz-web: the egui web UI (WebAssembly).
 ```
 
-(As built, the desktop stayed the root package instead of moving to
-`desktop/`, so the installer, scripts and `newsqueue.exe` name are unchanged.)
+(The Win32 desktop first stayed the root package. The port to the MD shared
+toolkit adds `desktop/`, whose binary is `mdnewz.exe`; the Win32 binary is now
+`mdnewz-win32.exe`, and the scripts that test Win32-only features use it.)
 
 A Cargo workspace. `core` builds on Windows and Linux; everything
 Windows-specific (`tray.rs`, `shutdown.rs`, `update.rs`, the installer,
@@ -80,7 +83,7 @@ frames.
    on Linux. Path handling stays `PathBuf`, no `\` literals.
 7. Move the `main.rs` integration tests that need no UI to `core`.
 
-Done when: `cargo test` passes on Windows, `cargo build -p newsqueue-core`
+Done when: `cargo test` passes on Windows, `cargo build -p mdnewz-core`
 passes on Linux, golden screenshots are unchanged, and `core` has no egui or
 Win32 imports.
 
@@ -97,7 +100,7 @@ API key, mock-NNTP download through the API, save on stop) passes on a Debian
 Docker host. The API is
 also a library, so the desktop app can serve it (Web access).
 
-Server (`newsqueue-server`):
+Server (`mdnewz-server`):
 
 - `tiny_http` (blocking, fits the no-async-runtime rule) on one port,
   default 8480.
@@ -162,7 +165,7 @@ downloads from the mock NNTP server while hidden in the tray,
 regenerates `shots/golden/` with `PrintWindow`, and `installer-test.ps1`
 passes against the native build (a test-named installer variant, so it runs
 beside a real install). Web access: Setup → Miscellaneous #3 starts the
-`newsqueue-server` API and web UI inside the desktop app. The original
+`mdnewz-server` API and web UI inside the desktop app. The original
 proposal follows.
 
 The desktop app is rewritten on native Win32. This is required, not an
@@ -265,7 +268,7 @@ Clicks that seemed lost right after closing a dialog were the hidden
 browser pane throttling frames, not a bug: egui keeps a modal blocking
 until one frame has run without it, but the closing click itself asks for
 that frame. `skin::tests::a_closed_dialog_does_not_swallow_the_next_click`
-(`cargo test -p newsqueue-web`, native) drives a real dialog through egui
+(`cargo test -p mdnewz-web`, native) drives a real dialog through egui
 and checks both halves.
 
 ### Desktop review (2026-11-18)

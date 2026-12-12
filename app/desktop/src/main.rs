@@ -1,0 +1,162 @@
+//! mdnewz: the Usenet downloader's window, drawn with the MD shared toolkit.
+//!
+//! `mdnewz [--config DIR] [NZB ...]` opens the window on the engine.
+//! `mdnewz --screenshot PATH [--dark] [--tab queue|par2|log|rss] [--size WxH] [--scale S]`
+//! renders the window on the demo engine to a PNG without opening anything, for the
+//! screenshot checks.
+
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod app;
+mod queue;
+mod ui;
+
+use std::time::Instant;
+
+use mdnewz_core::command::Command;
+use mdnewz_core::engine::{showcase_engine, Engine};
+use mdnewz_core::host::{EngineHost, TICK_INTERVAL};
+use mdnewz_core::model::{Settings, APP_NAME};
+use mdshared_ui::host::{self, Config};
+
+#[derive(Default)]
+struct Args {
+    screenshot: Option<String>,
+    dark: Option<bool>,
+    tab: Option<String>,
+    /// Screenshot only: a menu of the bar to open (0 File .. 4 Help), or `context`.
+    menu: Option<String>,
+    /// Screenshot only: a dialog to show (`delete`, `rename`, `about`).
+    dialog: Option<String>,
+    size: (f32, f32),
+    scale: f32,
+    nzbs: Vec<String>,
+}
+
+fn parse(args: &[String]) -> Args {
+    let mut a = Args { size: (1280.0, 800.0), scale: 1.0, ..Args::default() };
+    let mut it = args.iter().skip(1);
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--config" => {
+                if let Some(d) = it.next() {
+                    std::fs::create_dir_all(d).ok();
+                    // SAFETY: set before any other thread starts.
+                    unsafe { std::env::set_var("NQ_CONFIG", d) };
+                }
+            }
+            "--screenshot" => a.screenshot = it.next().cloned(),
+            "--dark" => a.dark = Some(true),
+            "--light" => a.dark = Some(false),
+            "--tab" => a.tab = it.next().cloned(),
+            "--menu" => a.menu = it.next().cloned(),
+            "--dialog" => a.dialog = it.next().cloned(),
+            "--size" => {
+                if let Some((w, h)) = it.next().and_then(|s| s.split_once('x')) {
+                    a.size = (w.parse().unwrap_or(1280.0), h.parse().unwrap_or(800.0));
+                }
+            }
+            "--scale" => a.scale = it.next().and_then(|s| s.parse().ok()).unwrap_or(1.0),
+            other if !other.starts_with("--") => a.nzbs.push(other.to_string()),
+            _ => {}
+        }
+    }
+    a
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let a = parse(&args);
+    if let Some(path) = &a.screenshot {
+        std::process::exit(match screenshot::render(&a, path) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        });
+    }
+    let mut host = EngineHost::new(Engine::new(Settings::load(), false));
+    host.log("Main", "MD shared front end.");
+    host.start(TICK_INTERVAL);
+    host.checkin();
+    let handle = host.handle();
+    let snap = handle.snapshot();
+    if snap.settings.get("startup_connect").and_then(|v| v.as_bool()).unwrap_or(false) {
+        handle.send(Command::Connect);
+    }
+    for p in &a.nzbs {
+        handle.send(Command::AddNzbFile(p.clone(), false));
+    }
+    let dark = a.dark.unwrap_or_else(mdshared_ui::platform::system_is_dark);
+    let mut window = app::Window::new(handle, dark);
+    window.ui.lower_shown = snap.settings.get("thread_list_visible").and_then(|v| v.as_bool()).unwrap_or(true);
+    let config = Config::new(APP_NAME).size(1280.0, 800.0).min_size(760.0, 480.0).app_id("mdnewz").dark(dark);
+    if let Err(e) = host::run(config, window) {
+        eprintln!("{APP_NAME}: {e}");
+        std::process::exit(1);
+    }
+    drop(host);
+}
+
+mod screenshot {
+    use super::*;
+    use crate::ui::{Cmd, Env, Tab, Ui};
+    use mdshared_text::bitmap::Bitmap;
+    use mdshared_ui::gfx::{Gfx, Painter};
+    use mdshared_ui::theme::{DARK, LIGHT};
+
+    /// The window as the demo engine fills it, painted to a PNG.
+    pub fn render(a: &Args, path: &str) -> Result<(), String> {
+        let mut host = EngineHost::new(showcase_engine());
+        host.pump_local();
+        let snap = host.handle().snapshot();
+        let dark = a.dark.unwrap_or(false);
+        let mut ui = Ui::new(if dark { DARK } else { LIGHT }, snap);
+        ui.tab = match a.tab.as_deref() {
+            Some("par2") => Tab::Par2,
+            Some("log") => Tab::Log,
+            Some("rss") => Tab::Rss,
+            _ => Tab::Queue,
+        };
+        // Something selected, so the lower pane shows files.
+        if ui.queue.count > 1 {
+            ui.queue.sel.select_only(1);
+            ui.rebuild();
+        }
+        match a.dialog.as_deref() {
+            Some("delete") => ui.dialog = ui.dialog_for(Cmd::Delete),
+            Some("rename") => ui.dialog = ui.dialog_for(Cmd::Rename),
+            Some("about") => ui.dialog = ui.dialog_for(Cmd::About),
+            _ => {}
+        }
+        if let Some(menu) = a.menu.as_deref() {
+            // A first paint lays the bar and the rows out, so the menu opens where it belongs.
+            paint(&mut ui, a.size, a.scale, path)?;
+            match menu {
+                "context" => {
+                    let r = ui.queue.rows().rect(ui.queue.body, 1);
+                    ui.menu = Some(ui.queue_menu(r.x + 160.0, r.cy()));
+                }
+                "speed" => ui.menu = Some(ui.speed_menu()),
+                n => {
+                    ui.strip.open_menu(n.parse().unwrap_or(0));
+                }
+            }
+        }
+        paint(&mut ui, a.size, a.scale, path)
+    }
+
+    pub fn paint(ui: &mut Ui, (w, h): (f32, f32), scale: f32, path: &str) -> Result<(), String> {
+        let env = Env { w, h, focused: true, maximized: false, high_contrast: false, now: Instant::now(), caret_on: false };
+        let mut gfx = Gfx::new();
+        let mut bmp = Bitmap::new((w * scale) as u32, (h * scale) as u32);
+        {
+            let mut p = Painter::new(&mut bmp, &mut gfx, scale);
+            // Twice: the first pass lays out what the second hit-tests and draws over.
+            ui.draw(&mut p, &env);
+            ui.draw(&mut p, &env);
+        }
+        bmp.write_png(std::path::Path::new(path)).map_err(|e| format!("{path}: {e}"))
+    }
+}

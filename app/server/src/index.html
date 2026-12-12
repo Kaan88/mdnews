@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NewsQueue</title>
+<title>mdnewz</title>
 <style>
 :root{--bg:#f4f4f2;--panel:#fff;--line:#d9d9d4;--text:#1d1d1b;--muted:#6b6b66;--accent:#2f6fde;--bar:#2f6fde;--done:#9a9a94;--bad:#c4372c;--hover:#eef2fb}
 @media (prefers-color-scheme:dark){:root{--bg:#17181a;--panel:#202124;--line:#33353a;--text:#e6e6e3;--muted:#9a9b98;--accent:#6c9bff;--bar:#4f86f7;--done:#5c5d60;--bad:#ff6b5e;--hover:#272a31}}
@@ -35,14 +35,14 @@ tr:hover td{background:var(--hover)}
 </head>
 <body>
 <div id="login" hidden>
-  <h2>NewsQueue</h2>
+  <h2>mdnewz</h2>
   <p>This server needs an API key.</p>
   <input id="key" type="password" autocomplete="current-password" placeholder="API key">
   <button id="save">Sign in</button> <span id="loginerr" class="err"></span>
 </div>
 <div id="app" hidden>
 <header>
-  <h1>NewsQueue</h1>
+  <h1>mdnewz</h1>
   <button id="pause">Pause</button>
   <button id="conn">Connect</button>
   <select id="limit" title="Speed limit">

@@ -1,16 +1,17 @@
 [package]
-name = "newsqueue"
+name = "mdnewz-win32"
 version = "1.0.8"
 edition = "2021"
-default-run = "newsqueue"
+default-run = "mdnewz-win32"
 
 [workspace]
-members = [".", "core", "server", "web"]
-default-members = [".", "core", "server"]
+members = [".", "core", "server", "web", "desktop"]
+default-members = [".", "core", "server", "desktop"]
+resolver = "2"
 
 [dependencies]
-newsqueue-core = { path = "core" }
-newsqueue-server = { path = "server" }
+mdnewz-core = { path = "core" }
+mdnewz-server = { path = "server" }
 png = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -6,8 +6,8 @@
 use crate::form::{self, Ev, IDCANCEL_, IDOK_};
 use crate::util::*;
 use crate::{pick, send_cmd, with_engine};
-use newsqueue_core::command::Command;
-use newsqueue_core::model::*;
+use mdnewz_core::command::Command;
+use mdnewz_core::model::*;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -164,7 +164,7 @@ static FIELDS: &[F] = &[
     f(13, "notify_url", "Notification URL (webhook or ntfy)", K::Text),
     f(13, "shutdown_method", "Shutdown method", K::Str(&[("Shutdown Windows", "Shutdown Windows"), ("Hibernate", "Hibernate"), ("Sleep", "Sleep"), ("Exit", "Exit")])),
     f(13, "", "Finished and failed jobs are posted to the notification URL: ntfy topics get plain text, anything else JSON {title, text}.", K::Note),
-    f(13, "web_access", "Web access: control NewsQueue from a browser or phone", K::Check),
+    f(13, "web_access", "Web access: control mdnewz from a browser or phone", K::Check),
     f(13, "web_access_bind", "Listen on (address:port)", K::Text),
     f(13, "web_access_key", "Web access password", K::Password),
     f(13, "", "Open http://<this PC>:8480 in a browser. The password is required unless you listen on 127.0.0.1. No TLS: use a VPN or reverse proxy outside your home network. Turning web access off takes effect after a restart.", K::Note),

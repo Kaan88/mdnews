@@ -1,4 +1,4 @@
-//! Talking to newsqueue-server: the snapshot (SSE, with polling as the
+//! Talking to mdnewz-server: the snapshot (SSE, with polling as the
 //! fallback), actions, NZB uploads and the settings endpoints.
 
 use serde::Deserialize;

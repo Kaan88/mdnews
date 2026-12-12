@@ -2,8 +2,8 @@
 //! indented below when expanded, flattened into rows. Pure functions, so the
 //! tree, the cell texts and the change detection are unit-tested.
 
-use newsqueue_core::model::{format_size_short, ItemStatus, QUEUE_COLUMN_NAMES};
-use newsqueue_core::snapshot::QueueRow;
+use mdnewz_core::model::{format_size_short, ItemStatus, QUEUE_COLUMN_NAMES};
+use mdnewz_core::snapshot::QueueRow;
 
 /// Logical column indices (`QUEUE_COLUMN_NAMES`).
 pub const COL_SUBJECT: usize = 0;
@@ -106,7 +106,7 @@ pub fn cell(queue: &[QueueRow], row: Row, col: usize) -> String {
     }
 }
 
-pub fn file_status(f: &newsqueue_core::snapshot::FileRow) -> String {
+pub fn file_status(f: &mdnewz_core::snapshot::FileRow) -> String {
     if f.done || f.progress >= 1.0 {
         "Completed".into()
     } else if f.held {
@@ -199,7 +199,7 @@ pub fn changed_ranges(old: &[String], new: &[String]) -> Vec<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use newsqueue_core::snapshot::FileRow;
+    use mdnewz_core::snapshot::FileRow;
 
     fn q() -> Vec<QueueRow> {
         let file = |name: &str, progress: f32, done: bool| FileRow { name: name.into(), bytes: 1000, parts: 2, progress, held: false, done };

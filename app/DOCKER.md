@@ -1,4 +1,4 @@
-# NewsQueue with Docker Compose
+# mdnewz with Docker Compose
 
 This release pairs the existing Windows **1.0.8** downloads with the updated
 server/web build **1.0.8-web.1**. The prebuilt container targets **Linux amd64**
@@ -7,13 +7,13 @@ server/web build **1.0.8-web.1**. The prebuilt container targets **Linux amd64**
 ## Start with the prebuilt image
 
 Install Docker Engine with the Compose plugin, or Docker Desktop. From the
-[1.0.8 release](https://github.com/Kaan88/newsqueue/releases/tag/v1.0.8), download
+[1.0.8 release](https://github.com/Kaan88/mdnewz/releases/tag/v1.0.8), download
 these files into a new directory:
 
-- `NewsQueue-1.0.8-web.1-linux-amd64.tar.gz`
+- `mdnewz-1.0.8-web.1-linux-amd64.tar.gz`
 - `compose.yaml`
 - `env.example`
-- `NewsQueue-1.0.8-web.1-SHA256SUMS.txt`
+- `mdnewz-1.0.8-web.1-SHA256SUMS.txt`
 
 On Linux/macOS, copy the environment template and generate a key:
 
@@ -39,7 +39,7 @@ Set `TZ` to your time zone, for example `Europe/Istanbul`.
 Load the image and start (the same commands work in PowerShell):
 
 ```sh
-docker load -i NewsQueue-1.0.8-web.1-linux-amd64.tar.gz
+docker load -i mdnewz-1.0.8-web.1-linux-amd64.tar.gz
 docker compose up -d --no-build
 docker compose ps
 ```
@@ -79,7 +79,7 @@ serves HTTP and authenticates API requests using the key.
 ## Stop, back up and update
 
 ```sh
-docker compose logs --tail=100 newsqueue
+docker compose logs --tail=100 mdnewz
 docker compose stop
 ```
 
@@ -91,12 +91,12 @@ the project network, while these host directories remain.
 
 ## Build from source instead
 
-Download `NewsQueue-1.0.8-web.1-source.zip` from the release and extract it.
+Download `mdnewz-1.0.8-web.1-source.zip` from the release and extract it.
 It contains the updated web/server source; the automatic GitHub **Source code**
 links for `v1.0.8` still describe the original Windows release commit.
 
 ```sh
-cd NewsQueue-1.0.8-web.1/app
+cd mdnewz-1.0.8-web.1/app
 cp env.example .env
 # Edit .env as above.
 docker compose build
@@ -115,9 +115,9 @@ bundle and deployment files. Compare `sha256sum <file>` on Linux or
 `Get-FileHash <file> -Algorithm SHA256` in PowerShell against the sums file.
 The Windows installer retains its existing separate checksum.
 
-`NewsQueue-1.0.8-web.1-web.zip` contains production static web files and the
+`mdnewz-1.0.8-web.1-web.zip` contains production static web files and the
 IBM Plex font license. Serve its extracted directory with the matching
-`newsqueue-server --web <directory>`; it needs the API and will not work by
+`mdnewz-server --web <directory>`; it needs the API and will not work by
 opening `index.html` as a local file. The existing Windows downloads remain
 unchanged and still contain their originally bundled web UI.
 

@@ -1,6 +1,6 @@
 # Native Compact polish audit — 2026-11-20
 
-Production candidate: `target/newsqueue-polished.exe` (optimized Windows GUI
+Production candidate: `target/mdnewz-polished.exe` (optimized Windows GUI
 build, no console). Required PAR2/UnRAR tools and licenses are beside it in
 `target/tools`. No installed copy, real settings, queue, or credentials were
 changed. The Qt6 side prototype and egui web frontend were outside this pass.
@@ -31,8 +31,8 @@ From the repository root:
 
 ```powershell
 $env:RUSTC_WRAPPER = ''
-cargo rustc --release --locked --offline -p newsqueue --bin newsqueue --manifest-path app/Cargo.toml -- -o C:/Users/kaank/Desktop/news/app/target/newsqueue-polished.exe
-powershell -NoProfile -ExecutionPolicy Bypass -File app/ui-polish-audit.ps1 -Executable C:/Users/kaank/Desktop/news/app/target/newsqueue-polished.exe
+cargo rustc --release --locked --offline -p mdnewz-win32 --bin mdnewz-win32 --manifest-path app/Cargo.toml -- -o C:/Users/kaank/Desktop/news/app/target/mdnewz-polished.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File app/ui-polish-audit.ps1 -Executable C:/Users/kaank/Desktop/news/app/target/mdnewz-polished.exe
 ```
 
 The script runs with sample data on unshown-owner windows outside the virtual
@@ -95,7 +95,7 @@ the user's desktop untouched.
 
 `--ui-scroll-smoke` uses only off-screen native demo controls, with 500 rows in queue/connections/PAR2/RSS and 150 log rows. At 96 and 192 DPI it verified 60 wheel steps, vertical/horizontal movement, timer isolation, preserved viewport after selection restoration, and log reading/tail-follow. Maximum observed wheel dispatch was under 4 ms on the pre-release build; this is not an end-to-end input latency measurement. Real mouse/touchpad gestures and scrollbar dragging remain untested under the no-desktop-control preference.
 
-Open-file pickers save their last successful parent folder by dialog title in the gitignored `newsqueue-picker-folders.json` beside application state. Cancel does not overwrite it; stale paths are ignored. Unit coverage includes reload, multiselect, separate picker histories, overwrite, cancel, missing folders and malformed history. The real shell factory regression also checks `SetFolder`/`GetFolder` without showing the dialog.
+Open-file pickers save their last successful parent folder by dialog title in the gitignored `mdnewz-picker-folders.json` beside application state. Cancel does not overwrite it; stale paths are ignored. Unit coverage includes reload, multiselect, separate picker histories, overwrite, cancel, missing folders and malformed history. The real shell factory regression also checks `SetFolder`/`GetFolder` without showing the dialog.
 
 ## Release 1.0.8 verification
 

@@ -1967,7 +1967,7 @@ pub(crate) mod tests {
 
     #[test]
     fn downloads_from_a_mock_nntp_server() {
-        let root = std::env::temp_dir().join(format!("newsqueue-mock-dl-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-mock-dl-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let data = b"ABCDEFGHIJ";
@@ -1999,7 +1999,7 @@ pub(crate) mod tests {
     fn names_an_obfuscated_rar_volume_after_its_header() {
         // A post with no usable name or extension, carrying the first volume of
         // a RAR5 set. The app must land on `<collection>.part001.rar`.
-        let root = std::env::temp_dir().join(format!("newsqueue-mock-dl-rar-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-mock-dl-rar-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let mut data = b"Rar!\x1a\x07\x01\x00".to_vec();
@@ -2042,7 +2042,7 @@ pub(crate) mod tests {
         // Every byte value has to survive the round trip, including the four
         // that yEnc escapes (0x00, 0x0A, 0x0D, 0x3D) and the four bytes whose
         // encoded form needs escaping (19, 214, 224, 227).
-        let root = std::env::temp_dir().join(format!("newsqueue-mock-dl-bin-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-mock-dl-bin-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let data: Vec<u8> = (0..=255u8).collect();
@@ -2220,7 +2220,7 @@ pub(crate) mod tests {
 
     #[test]
     fn article_cache_avoids_duplicate_fetches() {
-        let root = std::env::temp_dir().join(format!("newsqueue-mock-cache-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-mock-cache-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let data = b"ABCDEFGHIJ";
@@ -2386,7 +2386,7 @@ pub(crate) mod tests {
     }
 
     fn temp_root(tag: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("newsqueue-mock-{tag}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-mock-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         root
@@ -2660,7 +2660,7 @@ pub(crate) mod tests {
 
     #[test]
     fn missing_article_marks_the_job_incomplete() {
-        let root = std::env::temp_dir().join(format!("newsqueue-mock-miss-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-mock-miss-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let data = b"ABCDEFGHIJ";

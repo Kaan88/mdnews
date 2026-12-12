@@ -2,25 +2,25 @@
 # install started the old way (environment variables only), a re-install
 # with Inno flags, the installed exe, and the uninstaller.
 #
-# The test builds its own variant of installer\newsqueue.iss from the
+# The test builds its own variant of installer\mdnewz.iss from the
 # portable folder (package.ps1) with a different name and AppId, so its
 # shortcuts, uninstall entry and the IExpress clean-up never touch a real
-# NewsQueue install on this machine; everything else is the real script.
+# mdnewz install on this machine; everything else is the real script.
 param([switch]$Hidden)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $version = '1.0.8'
-$name = 'NewsQueue Install Test'
+$name = 'mdnewz Install Test'
 $guid = 'C0FFEE00-5E7A-4B1D-9A2C-7E57DEADBEEF'
-$folder = Join-Path $root "dist\NewsQueue-$version"
-$work = Join-Path $env:TEMP 'newsqueue-install-test-build'
-$setup = Join-Path $work 'NewsQueueInstallTest-Setup.exe'
-$testDir = Join-Path $env:TEMP 'newsqueue-install-test'
+$folder = Join-Path $root "dist\mdnewz-$version"
+$work = Join-Path $env:TEMP 'mdnewz-install-test-build'
+$setup = Join-Path $work 'mdnewzInstallTest-Setup.exe'
+$testDir = Join-Path $env:TEMP 'mdnewz-install-test'
 $startMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$name"
 $oldKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
 $innoKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$guid}_is1"
 $desktopShortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) "$name.lnk"
-$screenshot = Join-Path $env:TEMP 'newsqueue-installed-shot.png'
+$screenshot = Join-Path $env:TEMP 'mdnewz-installed-shot.png'
 
 # Resolve and validate every recursive filesystem cleanup target up front.
 $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
@@ -39,13 +39,13 @@ function Check([bool]$ok, [string]$message) {
 function Wait-Setup {
     for ($i = 0; $i -lt 240; $i++) {
         Start-Sleep -Milliseconds 250
-        $busy = Get-Process | Where-Object { $_.ProcessName -like 'NewsQueue*Setup*' -or $_.ProcessName -like '*.tmp' -or $_.ProcessName -like 'is-*' -or $_.ProcessName -like 'unins*' }
+        $busy = Get-Process | Where-Object { $_.ProcessName -like 'mdnewz*Setup*' -or $_.ProcessName -like '*.tmp' -or $_.ProcessName -like 'is-*' -or $_.ProcessName -like 'unins*' }
         if (-not $busy -and $i -gt 4) { return }
     }
     throw 'Setup did not finish within a minute'
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $folder 'newsqueue.exe'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $folder 'mdnewz.exe'))) {
     throw "Build the portable folder first (package.ps1): $folder is missing"
 }
 $iscc = @($env:NQ_ISCC, 'C:\Program Files\Inno Setup 7\ISCC.exe', 'C:\Program Files (x86)\Inno Setup 7\ISCC.exe') |
@@ -53,10 +53,10 @@ $iscc = @($env:NQ_ISCC, 'C:\Program Files\Inno Setup 7\ISCC.exe', 'C:\Program Fi
 if (-not $iscc) { throw 'ISCC.exe not found: install Inno Setup 7 or set NQ_ISCC.' }
 Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $work | Out-Null
-& $iscc /Q "/DAppVersion=$version" "/DDistDir=$folder" "/DOutputDir=$work" "/DAppName=$name" "/DAppGuid=$guid" '/DOutputName=NewsQueueInstallTest-Setup' (Join-Path $root 'installer\newsqueue.iss')
+& $iscc /Q "/DAppVersion=$version" "/DDistDir=$folder" "/DOutputDir=$work" "/DAppName=$name" "/DAppGuid=$guid" '/DOutputName=mdnewzInstallTest-Setup' (Join-Path $root 'installer\mdnewz.iss')
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $setup)) { throw "ISCC failed with exit code $LASTEXITCODE" }
-if (Get-Process -Name newsqueue -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$testDir*" }) {
-    throw "Close the NewsQueue running from $testDir before testing the installer."
+if (Get-Process -Name mdnewz -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$testDir*" }) {
+    throw "Close the mdnewz running from $testDir before testing the installer."
 }
 if ((Test-Path -LiteralPath $oldKey) -or (Test-Path -LiteralPath $innoKey) -or (Test-Path -LiteralPath $startMenuDir) -or (Test-Path -LiteralPath $desktopShortcut)) {
     throw "A '$name' entry or shortcut is left from an earlier run. Remove it before running this test."
@@ -70,8 +70,8 @@ try {
     # 1. Pretend an IExpress install (1.0.5) is there, with user settings.
     New-Item -ItemType Directory -Force -Path $testDir, $startMenuDir | Out-Null
     Set-Content -LiteralPath (Join-Path $testDir 'uninstall.ps1') -Value '# old uninstaller'
-    Set-Content -LiteralPath (Join-Path $testDir 'newsqueue-settings.json') -Value '{"marker":"keep-me"}'
-    Set-Content -LiteralPath (Join-Path $testDir 'newsqueue-picker-folders.json') -Value '{"marker":"keep-folder"}'
+    Set-Content -LiteralPath (Join-Path $testDir 'mdnewz-settings.json') -Value '{"marker":"keep-me"}'
+    Set-Content -LiteralPath (Join-Path $testDir 'mdnewz-picker-folders.json') -Value '{"marker":"keep-folder"}'
     Set-Content -LiteralPath (Join-Path $startMenuDir "Uninstall $name.lnk") -Value 'old'
     New-Item -Path $oldKey -Force | Out-Null
     New-ItemProperty -Path $oldKey -Name 'DisplayName' -Value "$name $version" -PropertyType String -Force | Out-Null
@@ -101,23 +101,23 @@ try {
     $relaunched = $null
     for ($i = 0; $i -lt 40 -and -not $relaunched; $i++) {
         Start-Sleep -Milliseconds 250
-        $relaunched = Get-Process -Name newsqueue -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$testDir*" }
+        $relaunched = Get-Process -Name mdnewz -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$testDir*" }
     }
-    Check ($null -ne $relaunched) 'installed NewsQueue relaunched (NQ_RELAUNCH)'
+    Check ($null -ne $relaunched) 'installed mdnewz relaunched (NQ_RELAUNCH)'
     $relaunched | Stop-Process -Force
     Start-Sleep -Milliseconds 500
     } else { Write-Output 'Hidden mode: legacy wizard and visible relaunch checks skipped; installed executable checked off-screen below.' }
     $env:NQ_SILENT = $saved.NQ_SILENT; $env:NQ_INSTALL_DIR = $saved.NQ_INSTALL_DIR; $env:NQ_NO_DESKTOP = $saved.NQ_NO_DESKTOP
     $env:NQ_WAIT_PID = ''; $env:NQ_RELAUNCH = ''
 
-    $required = @('newsqueue.exe', 'newsqueue-256.png', 'README.md', 'ROADMAP.md', 'tools\par2.exe', 'tools\UnRAR.exe',
+    $required = @('mdnewz.exe', 'mdnewz-256.png', 'README.md', 'ROADMAP.md', 'tools\par2.exe', 'tools\UnRAR.exe',
         'tools\LICENSE-par2.txt', 'tools\LICENSE-UnRAR.txt', 'unins000.exe')
     foreach ($relative in $required) {
         Check (Test-Path -LiteralPath (Join-Path $testDir $relative)) "installed $relative"
     }
     Check (-not (Test-Path -LiteralPath $oldKey)) 'old IExpress uninstall entry removed'
     Check (-not (Test-Path -LiteralPath (Join-Path $testDir 'uninstall.ps1'))) 'old uninstall.ps1 removed'
-    Check ((Get-Content -LiteralPath (Join-Path $testDir 'newsqueue-settings.json') -Raw) -match 'keep-me') 'settings kept'
+    Check ((Get-Content -LiteralPath (Join-Path $testDir 'mdnewz-settings.json') -Raw) -match 'keep-me') 'settings kept'
     $props = Get-ItemProperty -LiteralPath $innoKey
     Check ($props.DisplayName -eq "$name $version") "uninstall entry DisplayName=$($props.DisplayName)"
     Check ($props.InstallLocation.TrimEnd('\') -eq $testDir) "InstallLocation=$($props.InstallLocation)"
@@ -132,22 +132,22 @@ try {
     Wait-Setup
     Check ($p.ExitCode -eq 0) "flag setup exit=$($p.ExitCode)"
     Check (Test-Path -LiteralPath $desktopShortcut) 'Desktop shortcut with the desktopicon task'
-    Check ((Get-Content -LiteralPath (Join-Path $testDir 'newsqueue-settings.json') -Raw) -match 'keep-me') 'settings kept on re-install'
-    Check ((Get-Content -LiteralPath (Join-Path $testDir 'newsqueue-picker-folders.json') -Raw) -match 'keep-folder') 'folder memory kept on re-install'
+    Check ((Get-Content -LiteralPath (Join-Path $testDir 'mdnewz-settings.json') -Raw) -match 'keep-me') 'settings kept on re-install'
+    Check ((Get-Content -LiteralPath (Join-Path $testDir 'mdnewz-picker-folders.json') -Raw) -match 'keep-folder') 'folder memory kept on re-install'
 
     # 4. The installed exe runs.
-    $run = Start-Process -FilePath (Join-Path $testDir 'newsqueue.exe') -ArgumentList @('--screenshot', $screenshot) -WorkingDirectory $testDir -WindowStyle Hidden -Wait -PassThru
+    $run = Start-Process -FilePath (Join-Path $testDir 'mdnewz.exe') -ArgumentList @('--screenshot', $screenshot) -WorkingDirectory $testDir -WindowStyle Hidden -Wait -PassThru
     Check (($run.ExitCode -eq 0) -and (Test-Path -LiteralPath $screenshot)) "installed exe took a screenshot ($((Get-Item -LiteralPath $screenshot).Length) bytes)"
 
     # 5. Uninstall.
     $p = Start-Process -FilePath (Join-Path $testDir 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
     Wait-Setup
-    Check (-not (Test-Path -LiteralPath (Join-Path $testDir 'newsqueue.exe'))) 'program files removed'
+    Check (-not (Test-Path -LiteralPath (Join-Path $testDir 'mdnewz.exe'))) 'program files removed'
     Check (-not (Test-Path -LiteralPath $innoKey)) 'uninstall entry removed'
     Check (-not (Test-Path -LiteralPath $startMenuDir)) 'Start Menu folder removed'
     Check (-not (Test-Path -LiteralPath $desktopShortcut)) 'Desktop shortcut removed'
-    Check (Test-Path -LiteralPath (Join-Path $testDir 'newsqueue-settings.json')) 'user settings left in place'
-    Check (Test-Path -LiteralPath (Join-Path $testDir 'newsqueue-picker-folders.json')) 'folder memory left in place'
+    Check (Test-Path -LiteralPath (Join-Path $testDir 'mdnewz-settings.json')) 'user settings left in place'
+    Check (Test-Path -LiteralPath (Join-Path $testDir 'mdnewz-picker-folders.json')) 'folder memory left in place'
     Write-Output 'INSTALLER VERIFICATION PASSED'
 } finally {
     $env:NQ_INSTALL_DIR = $saved.NQ_INSTALL_DIR
@@ -155,7 +155,7 @@ try {
     $env:NQ_NO_DESKTOP = $saved.NQ_NO_DESKTOP
     $env:NQ_WAIT_PID = $saved.NQ_WAIT_PID
     $env:NQ_RELAUNCH = $saved.NQ_RELAUNCH
-    Get-Process -Name newsqueue -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$testDir*" } | Stop-Process -Force
+    Get-Process -Name mdnewz -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$testDir*" } | Stop-Process -Force
     Remove-Item -LiteralPath $testDir -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $oldKey, $innoKey -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $startMenuDir -Recurse -Force -ErrorAction SilentlyContinue

@@ -5,8 +5,8 @@
 use crate::form::{self, Ev, IDCANCEL_, IDOK_};
 use crate::util::*;
 use crate::{send_cmd, setting, setting_bool, setting_u8, ui, update, with_engine};
-use newsqueue_core::command::Command;
-use newsqueue_core::model::*;
+use mdnewz_core::command::Command;
+use mdnewz_core::model::*;
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::rc::Rc;
@@ -108,8 +108,8 @@ pub fn poll_update() {
             });
             if new {
                 with_engine(|e| e.log("Update", &format!("Version {} is available.", release.version)));
-                crate::toast(format!("NewsQueue {} is available", release.version));
-                crate::tray::notify("Update available", &format!("NewsQueue {} is available", release.version));
+                crate::toast(format!("mdnewz {} is available", release.version));
+                crate::tray::notify("Update available", &format!("mdnewz {} is available", release.version));
             }
         }
         update::UpdateEvent::Downloaded(release, setup) => {
@@ -751,7 +751,7 @@ fn build_shutdown(owner: HWND) -> HWND {
     let c = form::label_id(d, 12, "", 14, 106, 280, 18);
     form::accent(c);
     form::button(d, 13, "Abort", 322, 100, 84);
-    form::note(d, "After a 15 second countdown NewsQueue runs the selected action. Shutdown, Hibernate and Sleep affect Windows; Exit only closes NewsQueue.", 14, 134, 392, 48);
+    form::note(d, "After a 15 second countdown mdnewz runs the selected action. Shutdown, Hibernate and Sleep affect Windows; Exit only closes mdnewz.", 14, 134, 392, 48);
     form::hline(d, 14, 186, 392);
     form::button(d, IDOK_, "OK", 326, 198, 80);
     sync_shutdown(d);

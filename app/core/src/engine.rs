@@ -1755,7 +1755,7 @@ pub fn send_webhook(url: &str, title: &str, text: &str) -> Result<(), String> {
     let result = if url.contains("ntfy") {
         agent.post(url).set("Title", title).send_string(text)
     } else {
-        let body = serde_json::json!({ "title": title, "text": text, "app": "NewsQueue" });
+        let body = serde_json::json!({ "title": title, "text": text, "app": "mdnewz" });
         agent.post(url).set("Content-Type", "application/json").send_string(&body.to_string())
     };
     result.map(|_| ()).map_err(|e| e.to_string())
@@ -1789,7 +1789,7 @@ pub fn repair_budget(c: &Collection) -> Option<usize> {
 }
 
 pub fn history_path() -> PathBuf {
-    app_base().join("newsqueue-history.json")
+    data_file("history.json")
 }
 
 pub fn load_history() -> Option<Vec<HistoryItem>> {
@@ -1843,7 +1843,7 @@ impl TransferStats {
 }
 
 pub fn stats_path() -> PathBuf {
-    app_base().join("newsqueue-stats.json")
+    data_file("stats.json")
 }
 
 pub fn load_transfer_stats() -> TransferStats {
@@ -1878,8 +1878,8 @@ pub fn demo_monthly_transfer() -> [f64; 12] {
     ]
 }
 
-/// The sample engine of screenshots and `newsqueue-server --demo`: neutral
-/// C:/NewsQueue paths, one job downloading, one paused part-way, demo
+/// The sample engine of screenshots and `mdnewz-server --demo`: neutral
+/// C:/mdnewz paths, one job downloading, one paused part-way, demo
 /// connections and speed history. Front ends show it without ticking it.
 pub fn showcase_engine() -> Engine {
     let mut settings = Settings::default();
@@ -1895,7 +1895,7 @@ pub fn showcase_engine() -> Engine {
     let base = app_base().to_string_lossy().to_string();
     let fix = |p: &mut String| {
         if p.starts_with(&base) {
-            *p = format!(r"C:\NewsQueue{}", &p[base.len()..]);
+            *p = format!(r"C:\mdnewz{}", &p[base.len()..]);
         }
     };
     for p in [&mut engine.settings.download_dir, &mut engine.settings.nzb_dir, &mut engine.settings.temp_dir, &mut engine.settings.unrar_dir] {

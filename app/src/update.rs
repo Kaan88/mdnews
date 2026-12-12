@@ -1,7 +1,7 @@
 //! Version check and self-update from the project's GitHub releases.
 //!
 //! A check asks the GitHub API for the latest release and compares its tag
-//! with [`VERSION`]. An update downloads `NewsQueue-<v>-Setup.exe` plus its
+//! with [`VERSION`]. An update downloads `mdnewz-<v>-Setup.exe` plus its
 //! `.sha256`, verifies the hash and hands back the path; the app then starts
 //! the installer silently into its own folder and exits. The installer waits
 //! for the old process (`NQ_WAIT_PID`) and starts the new one (`NQ_RELAUNCH`).
@@ -39,7 +39,7 @@ fn agent() -> ureq::Agent {
     }
     builder
         .timeout(Duration::from_secs(60))
-        .user_agent(&format!("NewsQueue/{VERSION}"))
+        .user_agent(&format!("mdnewz/{VERSION}"))
         .build()
 }
 
@@ -75,7 +75,7 @@ pub fn parse_release(json: &str) -> Result<Release, String> {
         .to_string();
     let version = tag.trim_start_matches(['v', 'V']).to_string();
     let page = value["html_url"].as_str().unwrap_or_default().to_string();
-    let setup_name = format!("NewsQueue-{version}-Setup.exe");
+    let setup_name = format!("mdnewz-{version}-Setup.exe");
     let sha_name = format!("{setup_name}.sha256");
     let mut setup_url = String::new();
     let mut sha256_url = String::new();
@@ -175,7 +175,7 @@ fn fetch_installer(release: &Release, folder: &Path) -> Result<PathBuf, String> 
         ));
     }
     std::fs::create_dir_all(folder).map_err(|e| format!("Cannot create {}: {e}", folder.display()))?;
-    let path = folder.join(format!("NewsQueue-{}-Setup.exe", release.version));
+    let path = folder.join(format!("mdnewz-{}-Setup.exe", release.version));
     std::fs::write(&path, setup).map_err(|e| format!("Cannot save the installer: {e}"))?;
     Ok(path)
 }
@@ -183,7 +183,7 @@ fn fetch_installer(release: &Release, folder: &Path) -> Result<PathBuf, String> 
 pub fn spawn_download(release: Release) -> Receiver<UpdateEvent> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let folder = std::env::temp_dir().join("newsqueue-update");
+        let folder = std::env::temp_dir().join("mdnewz-update");
         let event = match fetch_installer(&release, &folder) {
             Ok(path) => UpdateEvent::Downloaded(release, path),
             Err(error) => UpdateEvent::Failed(error),
@@ -205,7 +205,7 @@ pub fn install_dir() -> Option<PathBuf> {
 }
 
 /// Starts the verified installer silently into `dir`. It waits for this
-/// process to exit, installs, then relaunches NewsQueue. The Inno Setup
+/// process to exit, installs, then relaunches mdnewz. The Inno Setup
 /// flags drive 1.0.6+ setups; the environment variables drive the older
 /// IExpress ones (and the Inno setup honours them too).
 pub fn launch_installer(setup: &Path, dir: &Path) -> Result<(), String> {
@@ -241,11 +241,11 @@ mod tests {
     fn reads_the_latest_release_json() {
         let json = r#"{
             "tag_name": "v1.2.0",
-            "html_url": "https://github.com/Kaan88/newsqueue/releases/tag/v1.2.0",
+            "html_url": "https://github.com/Kaan88/mdnewz/releases/tag/v1.2.0",
             "assets": [
-                {"name": "NewsQueue-1.2.0.zip", "browser_download_url": "https://x/zip"},
-                {"name": "NewsQueue-1.2.0-Setup.exe", "browser_download_url": "https://x/setup"},
-                {"name": "NewsQueue-1.2.0-Setup.exe.sha256", "browser_download_url": "https://x/sha"}
+                {"name": "mdnewz-1.2.0.zip", "browser_download_url": "https://x/zip"},
+                {"name": "mdnewz-1.2.0-Setup.exe", "browser_download_url": "https://x/setup"},
+                {"name": "mdnewz-1.2.0-Setup.exe.sha256", "browser_download_url": "https://x/sha"}
             ]
         }"#;
         let release = parse_release(json).unwrap();
@@ -261,7 +261,7 @@ mod tests {
             sha256_hex(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-        let line = "2CE6C619B009D6506F7454F96E1CF7C631A3D263FB92C5288FF870AA32029172  NewsQueue-1.0.1-Setup.exe";
+        let line = "2CE6C619B009D6506F7454F96E1CF7C631A3D263FB92C5288FF870AA32029172  mdnewz-1.0.1-Setup.exe";
         assert_eq!(
             parse_sha256_file(line).as_deref(),
             Some("2ce6c619b009d6506f7454f96e1cf7c631a3d263fb92c5288ff870aa32029172")

@@ -3,18 +3,18 @@ $ErrorActionPreference = 'Stop'
 # NQ_TEST_ARM_SHUTDOWN hook) must close the app while it is hidden in the
 # tray. Runs in a temporary config folder (NQ_CONFIG).
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$exe = Join-Path $root 'target\debug\newsqueue.exe'
+$exe = Join-Path $root 'target\debug\mdnewz-win32.exe'
 if (-not (Test-Path $exe)) { throw 'Build the debug executable first.' }
-if (Get-Process newsqueue -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { throw 'Close the debug NewsQueue first.' }
-$config = Join-Path $env:TEMP ('newsqueue-shutdown-verify-' + [Guid]::NewGuid().ToString('N'))
+if (Get-Process mdnewz -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { throw 'Close the debug mdnewz first.' }
+$config = Join-Path $env:TEMP ('mdnewz-shutdown-verify-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $config | Out-Null
 $cfg = [ordered]@{
     check_version_minutes = 0; startup_connect = $false
     download_dir = (Join-Path $config 'download'); nzb_dir = (Join-Path $config 'nzb')
     temp_dir = (Join-Path $config 'temp'); unrar_dir = (Join-Path $config 'unrar')
 }
-[System.IO.File]::WriteAllText((Join-Path $config 'newsqueue-settings.json'), ($cfg | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
-[System.IO.File]::WriteAllText((Join-Path $config 'newsqueue-queue.json'), '[]')
+[System.IO.File]::WriteAllText((Join-Path $config 'mdnewz-settings.json'), ($cfg | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText((Join-Path $config 'mdnewz-queue.json'), '[]')
 
 Add-Type @"
 using System;
@@ -41,7 +41,7 @@ try {
     $main = [IntPtr]::Zero
     for ($i = 0; $i -lt 100 -and $main -eq [IntPtr]::Zero; $i++) {
         Start-Sleep -Milliseconds 200
-        $h = [ShutdownCheck]::FindWindow([IntPtr]::Zero, 'NewsQueue 1.0.8')
+        $h = [ShutdownCheck]::FindWindow([IntPtr]::Zero, 'mdnewz 1.0.8')
         $owner = 0
         if ($h -ne [IntPtr]::Zero) { [void][ShutdownCheck]::GetWindowThreadProcessId($h, [ref]$owner) }
         if ($owner -eq $proc.Id) { $main = $h }

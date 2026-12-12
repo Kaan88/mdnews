@@ -1,6 +1,6 @@
-//! NewsQueue web UI: the egui front end in the browser (GUI_PLAN Phase 1).
+//! mdnewz web UI: the egui front end in the browser (GUI_PLAN Phase 1).
 //!
-//! Compiled to WebAssembly and served by `newsqueue-server` at `/`. It holds
+//! Compiled to WebAssembly and served by `mdnewz-server` at `/`. It holds
 //! no engine: it polls `GET /api/state` (the secret-free `Snapshot`) and
 //! sends actions to the JSON API. Caustica and Classic share the same layout
 //! and interactions, with independent System/Light/Dark brightness.
@@ -41,5 +41,5 @@ fn main() {
 /// Native builds exist only so `cargo check --workspace` passes.
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
-    eprintln!("newsqueue-web runs in the browser: build it with web\\build-web.ps1.");
+    eprintln!("mdnewz-web runs in the browser: build it with web\\build-web.ps1.");
 }

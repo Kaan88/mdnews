@@ -1,8 +1,8 @@
 [package]
-name = "newsqueue-web"
+name = "mdnewz-web"
 version = "1.0.8"
 edition = "2024"
-description = "NewsQueue web UI: the egui front end compiled to WebAssembly, talking to newsqueue-server."
+description = "mdnewz web UI: the egui front end compiled to WebAssembly, talking to mdnewz-server."
 
 [features]
 ui-audit = []

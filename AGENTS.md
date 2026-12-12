@@ -3,7 +3,7 @@
 ## Project
 
 - Read `CLAUDE.md` for the full architecture, verification and release guide, and `ROADMAP.md` for current work and blockers.
-- `app/` is the whole Rust 2021 workspace: the native Win32 desktop app (`newsqueue`, root package), `core` (engine), `server` (JSON API library + headless binary) and `web` (egui web UI for WebAssembly). A from-scratch clone of AltBinz, presented as NewsQueue 1.0.8. The web UI must stay egui.
+- `app/` is the whole Rust 2021 workspace: the native Win32 desktop app (`mdnewz`, root package), `core` (engine), `server` (JSON API library + headless binary) and `web` (egui web UI for WebAssembly). A from-scratch clone of AltBinz, presented as mdnewz 1.0.8. The web UI must stay egui.
 - Product direction (2026-11-20): reliability first; keep the desktop picker regression and isolated smoke checks passing before release. Desktop reference is the user-approved native Compact mockup (`app/native-mockups`): common controls v6 and OS-managed chrome. The production desktop now uses that styling. Web stays egui, with Caustica default and selectable Classic, independently of System/Light/Dark brightness. See `CONTINUATION_PLAN.md` for acceptance gates. AltBinz parity is no longer a product requirement.
 - `app/MECHANICS.md` records measured constants, formulas and function addresses from the original Delphi binary; `app/mechanics.json` is the machine-checked list. Keep both in sync with `model.rs`, and only mark a value "estimated" after searching the evidence.
 - `capture/`, `investigation.cany/`, `altbinz_original/` and `reference/` are read-only evidence. Harness files (`craft.json`, `feed.json`, `build-activity.log`, `checks/`) are generated; don't edit them. 
@@ -18,7 +18,7 @@
 
 ## Commands (from `app/`)
 
-- Native visual audit: `ui-polish-audit.ps1 -Executable target/newsqueue-polished.exe`
+- Native visual audit: `ui-polish-audit.ps1 -Executable target/mdnewz-polished.exe`
   runs 129 cases at each of 96/120/144/192 DPI, hidden/off-screen with isolated
   sample data. See `UI_POLISH_AUDIT.md`. `--ui-audit <output-folder>` is the
   single-DPI entry point; it never starts the engine/tray or reads real settings.
@@ -31,14 +31,14 @@ cargo run -- --screenshot shots/now.png
 ```
 
 - `--ui-smoke` exercises production native controls/command dispatch with the sample engine, off-screen and without user input, tray, network or persistence. Launch diagnostic binaries with `Start-Process -WindowStyle Hidden` to suppress their debug console.
-- Picker regression: `cargo test --locked --offline -p newsqueue pick::tests` activates the real Windows dialog factories without showing windows. `picker-smoke.ps1` prepares isolated fixtures or verifies completed artifacts; it never launches the app. See `PICKER_SMOKE.md`.
+- Picker regression: `cargo test --locked --offline -p mdnewz-win32 pick::tests` activates the real Windows dialog factories without showing windows. `picker-smoke.ps1` prepares isolated fixtures or verifies completed artifacts; it never launches the app. See `PICKER_SMOKE.md`.
 - Single test: `cargo test speed_limit_uses_decompiled_formula`; also `cargo test unrar`, `cargo test par2`, and `cargo test par2_repair_then_unrar_chain_works`.
 - `--screenshot` captures the native window (or one dialog) off-screen without activation/taskbar presence using `PrintWindow` at 96 DPI, writes a PNG and exits 0. It uses sample data, not saved state, and starts no engine thread.
 - `cargo run -- --unrar-test <folder-with-rar> <dest>` and `cargo run -- --par2-test <folder-with-par2>` exercise post-processing without the UI.
 - `cargo run -- --rss-test` fetches configured feeds; `--rss-download-test` also downloads NZBs accepted by the filters.
-- `powershell -ExecutionPolicy Bypass -File .\tray-verify.ps1` builds nothing; run `cargo build` first and close the debug NewsQueue. It runs in a temporary `NQ_CONFIG` folder and checks the tray icon, speed tooltip, balloon API result, minimize to tray (hidden, no taskbar button), continued engine tick (queue autosave), click-to-restore, close-to-tray and tray Exit.
-- `.\build-installer.ps1` runs `package.ps1`, compiles `installer\newsqueue.iss` with Inno Setup 7 into `dist\NewsQueue-1.0.8-Setup.exe` and writes its SHA256.
-- `.\installer-test.ps1` compiles a test variant of the installer (`NewsQueue Install Test`, own AppId) from `dist\NewsQueue-1.0.8` (run `package.ps1` first), installs it into a temp folder over a simulated IExpress install, checks files/registry/shortcuts/relaunch, launches the installed exe and uninstalls. It never touches a real NewsQueue install.
+- `powershell -ExecutionPolicy Bypass -File .\tray-verify.ps1` builds nothing; run `cargo build` first and close the debug mdnewz. It runs in a temporary `NQ_CONFIG` folder and checks the tray icon, speed tooltip, balloon API result, minimize to tray (hidden, no taskbar button), continued engine tick (queue autosave), click-to-restore, close-to-tray and tray Exit.
+- `.\build-installer.ps1` runs `package.ps1`, compiles `installer\mdnewz.iss` with Inno Setup 7 into `dist\mdnewz-1.0.8-Setup.exe` and writes its SHA256.
+- `.\installer-test.ps1` compiles a test variant of the installer (`mdnewz Install Test`, own AppId) from `dist\mdnewz-1.0.8` (run `package.ps1` first), installs it into a temp folder over a simulated IExpress install, checks files/registry/shortcuts/relaunch, launches the installed exe and uninstalls. It never touches a real mdnewz install.
 - `.\shutdown-verify.ps1` arms the safe `Exit` shutdown path in a debug build, hides the window in the tray and checks the 15-second countdown still exits the app (temporary `NQ_CONFIG`).
 - `.\download-while-tray-verify.ps1` runs a local mock NNTP server, hides the app in the tray, and verifies a download still completes and the payload is correct. It works in a temporary `NQ_CONFIG` folder; `app/*.json` are not touched.
 - Release builds use the Windows GUI subsystem, so they do not open a console. Use the debug build (`cargo run`) for CLI diagnostics and unit tests.
@@ -63,17 +63,17 @@ cargo run -- --screenshot shots/now.png
 - `web/src/skin.rs`, `web/src/theme.rs` — the classic (Windows 2000) widgets, palette and drawn icons of the egui web UI.
 - `tray.rs` — native Win32 `Shell_NotifyIconW` tray thread: hidden message window, Show/Exit menu, minimize/close-to-tray with `SW_HIDE`, speed tooltip, balloon hints and the shared exit flag. `--screenshot` never starts the tray.
 - `shutdown.rs` — queue-drained power actions (`shutdown.exe /s`, `/h`, `SetSuspendState`, or app exit) with inspectable plans and a mock mode used by tests.
-- `package.ps1` / `build-installer.ps1` — portable release zip and Inno Setup exe (`installer/newsqueue.iss`): per-user files, shortcuts, HKCU uninstall entry and `unins000.exe`; it replaces an older IExpress install.
+- `package.ps1` / `build-installer.ps1` — portable release zip and Inno Setup exe (`installer/mdnewz.iss`): per-user files, shortcuts, HKCU uninstall entry and `unins000.exe`; it replaces an older IExpress install.
 - `installer-test.ps1` — end-to-end install/uninstall check against the built setup; uses temp paths and a clean state.
 - `tray-verify.ps1` / `shutdown-verify.ps1` / `download-while-tray-verify.ps1` — scripted tray, shutdown-countdown and mock-NNTP download checks against the native window.
 - `screenshots.ps1` — regenerates `shots/golden/` from the native window; `-Check` compares fresh captures with them (0.5 % tolerance).
 
 ## Gotchas
 
-- The installer is per-user: `HKCU\...\Uninstall\{7A3E2C51-9B4D-4F0E-8C21-6D5B9E1A4F37}_is1`, Start Menu/Desktop shortcuts, `%LOCALAPPDATA%\Programs\NewsQueue` by default. Inno flags (`/VERYSILENT /DIR=`) or the old `NQ_SILENT`/`NQ_INSTALL_DIR`/`NQ_NO_DESKTOP` variables select a silent install.
+- The installer is per-user: `HKCU\...\Uninstall\{7A3E2C51-9B4D-4F0E-8C21-6D5B9E1A4F37}_is1`, Start Menu/Desktop shortcuts, `%LOCALAPPDATA%\Programs\mdnewz` by default. Inno flags (`/VERYSILENT /DIR=`) or the old `NQ_SILENT`/`NQ_INSTALL_DIR`/`NQ_NO_DESKTOP` variables select a silent install.
 - `app/dist` is generated release output (`package.ps1` / `build-installer.ps1`) and is ignored by git.
-- Normal runs persist to `app/newsqueue-settings.json`, `app/newsqueue-queue.json`, `app/newsqueue-history.json` and `app/newsqueue-stats.json` (autosave every 30 s / `autosave_minutes`, and on exit). Don't hand-edit them while the app is running. Saved queue entries without segment IDs are discarded on load; sample/demo data appears only in screenshot mode.
+- Normal runs persist to `app/mdnewz-settings.json`, `app/mdnewz-queue.json`, `app/mdnewz-history.json` and `app/mdnewz-stats.json` (autosave every 30 s / `autosave_minutes`, and on exit). Don't hand-edit them while the app is running. Saved queue entries without segment IDs are discarded on load; sample/demo data appears only in screenshot mode.
 - `app/download`, `app/log`, `app/nzb` and `app/temp` are runtime output, not source. `*.nqpart` files are resume sidecars; keep them until a download finishes.
-- Test Usenet account, RSS API keys are configured only in the local, gitignored `app/newsqueue-settings.json`. Never copy them into source, docs, logs, commits or replies.
+- Test Usenet account, RSS API keys are configured only in the local, gitignored `app/mdnewz-settings.json`. Never copy them into source, docs, logs, commits or replies.
 - `cargo run -- --download-test <file.nzb>` and Connect perform real network downloads into the download folder; don't run them unless asked. Use a local NZB such as `Civilization.IV-RELOADED.nzb` or `Love.Under.the.Mistletoe...nzb` (both ignored by git). Missing articles are skipped and mark the collection `Incomplete`; PAR2 repair and RAR extraction are real.
 - For screenshots of specific UI, set `NQ_DEMO_DIALOG` (`setup`, `server`, `stats`, `notes`, `about`, `columns`, `pause`, `speed`, `version`, `shutdown`, `unrar-password`, `rename`, `execute`, `rss-feeds`), `NQ_DEMO_TAB` (`par2`, `log`, `rss`) or `NQ_DEMO_SETUP_PAGE=0..14`.

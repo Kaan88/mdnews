@@ -215,7 +215,7 @@ mod sort_tests {
 
     #[test]
     fn move_dir_moves_and_avoids_clashes() {
-        let root = std::env::temp_dir().join(format!("newsqueue-sort-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-sort-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let (a, b) = (root.join("a"), root.join("b"));
         for dir in [&a, &b] {
@@ -456,7 +456,7 @@ mod direct_tests {
         }
         let fixtures = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/fixtures/multi"));
         for (case, deliver_last) in [("ok", true), ("short", false)] {
-            let root = std::env::temp_dir().join(format!("newsqueue-direct-{case}-{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("mdnewz-direct-{case}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             let (source, dest) = (root.join("src"), root.join("out"));
             fs::create_dir_all(&source).unwrap();
@@ -1198,7 +1198,7 @@ mod tests {
             return;
         }
         let root = std::env::temp_dir().join(format!(
-            "newsqueue-unrar-rename-{}-{}",
+            "mdnewz-unrar-rename-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1247,7 +1247,7 @@ mod tests {
             .join("fixtures")
             .join("tiny.rar");
         let root = std::env::temp_dir().join(format!(
-            "newsqueue-unrar-obfuscated-{}-{}",
+            "mdnewz-unrar-obfuscated-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1290,7 +1290,7 @@ mod tests {
     #[test]
     fn renames_obfuscated_rar_volumes_by_their_header_number() {
         let root = std::env::temp_dir().join(format!(
-            "newsqueue-unrar-volumes-{}-{}",
+            "mdnewz-unrar-volumes-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1325,7 +1325,7 @@ mod tests {
             .join("fixtures")
             .join("tiny.rar");
         let root = std::env::temp_dir().join(format!(
-            "newsqueue-unrar-{}-{}",
+            "mdnewz-unrar-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1376,7 +1376,7 @@ mod tests {
             .join("fixtures")
             .join("tiny.rar");
         let root = std::env::temp_dir().join(format!(
-            "newsqueue-unrar-archive-name-{}-{}",
+            "mdnewz-unrar-archive-name-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1437,7 +1437,7 @@ mod tests {
             eprintln!("skipped: tool not found");
             return;
         }
-        let root = std::env::temp_dir().join(format!("newsqueue-7z-{tag}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnewz-7z-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let source = root.join("source");
         fs::create_dir_all(source.join("inner")).unwrap();
@@ -1486,7 +1486,7 @@ mod tests {
             if find_bsdtar_exe().is_none() || (use_7z_exe && find_7z_exe().is_none()) {
                 continue;
             }
-            let root = std::env::temp_dir().join(format!("newsqueue-7z-pw-{use_7z_exe}-{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("mdnewz-7z-pw-{use_7z_exe}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             let source = root.join("source");
             fs::create_dir_all(source.join("inner")).unwrap();
@@ -1514,7 +1514,7 @@ mod tests {
             .join("fixtures")
             .join("encrypted.rar");
         let root = std::env::temp_dir().join(format!(
-            "newsqueue-unrar-password-{}-{}",
+            "mdnewz-unrar-password-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

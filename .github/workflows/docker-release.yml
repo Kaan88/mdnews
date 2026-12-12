@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build Linux amd64 image
-        run: docker build --platform linux/amd64 -t newsqueue:1.0.8-web.1 app
+        run: docker build --platform linux/amd64 -t mdnewz:1.0.8-web.1 app
       - name: Validate Compose and container
         env:
           NQ_API_KEY: isolated-container-release-test
@@ -20,15 +20,15 @@ jobs:
       - name: Package image and web build
         run: |
           mkdir release-output
-          docker save newsqueue:1.0.8-web.1 | gzip -1 > release-output/NewsQueue-1.0.8-web.1-linux-amd64.tar.gz
-          id=$(docker create newsqueue:1.0.8-web.1)
-          docker cp "$id:/opt/newsqueue/web" release-output/web
+          docker save mdnewz:1.0.8-web.1 | gzip -1 > release-output/mdnewz-1.0.8-web.1-linux-amd64.tar.gz
+          id=$(docker create mdnewz:1.0.8-web.1)
+          docker cp "$id:/opt/mdnewz/web" release-output/web
           docker rm "$id"
-          (cd release-output/web && zip -qr ../NewsQueue-1.0.8-web.1-web.zip .)
-          git archive --format=zip --prefix=NewsQueue-1.0.8-web.1/ HEAD > release-output/NewsQueue-1.0.8-web.1-source.zip
+          (cd release-output/web && zip -qr ../mdnewz-1.0.8-web.1-web.zip .)
+          git archive --format=zip --prefix=mdnewz-1.0.8-web.1/ HEAD > release-output/mdnewz-1.0.8-web.1-source.zip
           cp app/compose.yaml app/env.example app/DOCKER.md release-output/
           cd release-output
-          sha256sum *.tar.gz *.zip compose.yaml env.example DOCKER.md > NewsQueue-1.0.8-web.1-SHA256SUMS.txt
+          sha256sum *.tar.gz *.zip compose.yaml env.example DOCKER.md > mdnewz-1.0.8-web.1-SHA256SUMS.txt
       - name: Attach to existing Windows release
         env:
           GH_TOKEN: ${{ github.token }}
