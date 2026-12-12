@@ -33,7 +33,7 @@ struct Args {
     tab: Option<String>,
     /// Screenshot only: a menu of the bar to open (0 File .. 4 Help), or `context`.
     menu: Option<String>,
-    /// Screenshot only: a dialog to show (`delete`, `rename`, `about`).
+    /// Screenshot only: a dialog to show (`delete`, `rename`, `about`, `speed`).
     dialog: Option<String>,
     size: (f32, f32),
     scale: f32,
@@ -87,10 +87,17 @@ fn main() {
     let settings_path = mdnews_core::model::settings_path();
     // A restart after an update waits for the old window to be gone before it looks for one.
     mdshared_app::relaunch::wait_for_predecessor(args.iter().cloned(), &settings_path);
-    if handover::forward(&settings_path, &a.nzbs) {
+    // Setup → User interface → Allow only one instance (on by default) turns the handover off. It
+    // is read without loading the settings, which can write them, before this window owns them.
+    let one_window = std::fs::read(&settings_path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|v| v.get("single_instance").and_then(|v| v.as_bool()))
+        .unwrap_or(true);
+    if one_window && handover::forward(&settings_path, &a.nzbs) {
         return;
     }
-    let handover = handover::Handover::listen(&settings_path);
+    let handover = if one_window { handover::Handover::listen(&settings_path) } else { None };
     let mut host = EngineHost::new(Engine::new(Settings::load(), false));
     host.log("Main", "MD shared front end.");
     host.start(TICK_INTERVAL);
@@ -159,6 +166,7 @@ mod screenshot {
             Some("delete") => ui.dialog = ui.dialog_for(Cmd::Delete),
             Some("rename") => ui.dialog = ui.dialog_for(Cmd::Rename),
             Some("about") => ui.dialog = ui.dialog_for(Cmd::About),
+            Some("speed") => ui.dialog = ui.dialog_for(Cmd::SpeedCustom),
             Some("server") => {
                 let mut setup = Setup::open(&host.with(|e| e.settings.clone()), 4);
                 setup.edit_server(Some(0));

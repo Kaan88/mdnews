@@ -161,6 +161,7 @@ static FIELDS: &[F] = &[
     h(13, "web_access_bind", "Listen on", K::Text, "address:port, for example 0.0.0.0:8480."),
     h(13, "web_access_key", "Web access password", K::Password, "Needed unless you listen on 127.0.0.1."),
     // User interface
+    h(14, "single_instance", "Allow only one instance", K::Check, "Applies to the next launch. Separate configuration folders stay independent."),
     h(14, "thread_list_visible", "Show the lower pane", K::Check, "F9 shows or hides it too."),
     f(14, "thread_list_height", "Height of the lower pane", K::Num(60, 600, "px")),
     f(14, "speed_bytes_mode", "Speed unit", K::Index(&SPEED_MODES)),

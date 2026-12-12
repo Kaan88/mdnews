@@ -248,6 +248,20 @@ pub fn limit_text(tag: Option<u8>) -> String {
     }
 }
 
+/// The speed button's label: a custom limit in decimal MB/s wins over the percentage.
+pub fn limit_label(tag: Option<u8>, custom_mbs: Option<f64>) -> String {
+    match custom_mbs {
+        Some(mbs) => format!("Limit {mbs:.2} MB/s"),
+        None => limit_text(tag),
+    }
+}
+
+/// A custom limit as typed: decimal MB/s, with a comma or a point.
+pub fn parse_custom_speed(text: &str) -> Option<f64> {
+    let mbs: f64 = text.trim().replace(',', ".").parse().ok()?;
+    mdnews_core::model::valid_custom_speed(mbs).then_some(mbs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,5 +305,10 @@ mod tests {
     fn the_limit_reads_in_tens_of_percent() {
         assert_eq!(limit_text(None), "No limit");
         assert_eq!(limit_text(Some(3)), "Limit 30%");
+        assert_eq!(limit_label(Some(3), None), "Limit 30%");
+        assert_eq!(limit_label(None, Some(12.5)), "Limit 12.50 MB/s");
+        assert_eq!(parse_custom_speed(" 2,5 "), Some(2.5));
+        assert_eq!(parse_custom_speed("0"), None);
+        assert_eq!(parse_custom_speed("fast"), None);
     }
 }

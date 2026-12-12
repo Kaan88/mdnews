@@ -74,6 +74,7 @@ pub enum Cmd {
     Pause,
     PauseFor,
     Speed(Option<u8>),
+    SpeedCustom,
     SpeedMenu,
     Resume,
     Hold,
@@ -354,6 +355,7 @@ pub enum Pending {
     AskedPassword(u64),
     Execute(u64),
     PauseFor,
+    SpeedCustom,
     Info,
 }
 
@@ -690,12 +692,14 @@ impl Ui {
                 Node::new(it(Cmd::Exit, "E&xit").hint("Alt+F4").sep()),
             ],
         );
-        let speed = (0..10u8)
+        let custom = s.custom_speed_limit_mbs.is_some();
+        let mut speed: Vec<_> = (0..10u8)
             .map(|t| {
                 let tag = (t > 0).then_some(t);
-                Node::new(it(Cmd::Speed(tag), &queue::limit_text(tag)).checked(s.speed_limit_tag == tag))
+                Node::new(it(Cmd::Speed(tag), &queue::limit_text(tag)).checked(!custom && s.speed_limit_tag == tag))
             })
             .collect();
+        speed.push(Node::new(it(Cmd::SpeedCustom, "&Custom MB/s...").checked(custom).sep()));
         let queue_menu = TopMenu::new(
             "&Queue",
             vec![
@@ -787,12 +791,14 @@ impl Ui {
 
     /// The speed limit's menu, under its button.
     pub fn speed_menu(&self) -> Cascade<Cmd> {
-        let nodes = (0..10u8)
+        let custom = self.snap.custom_speed_limit_mbs.is_some();
+        let mut nodes: Vec<_> = (0..10u8)
             .map(|t| {
                 let tag = (t > 0).then_some(t);
-                Node::new(Item::new(Cmd::Speed(tag), queue::limit_text(tag)).checked(self.snap.speed_limit_tag == tag))
+                Node::new(Item::new(Cmd::Speed(tag), queue::limit_text(tag)).checked(!custom && self.snap.speed_limit_tag == tag))
             })
             .collect();
+        nodes.push(Node::new(Item::new(Cmd::SpeedCustom, "Custom MB/s...").checked(custom).sep()));
         let r = self.speed_rect;
         Cascade::at(nodes, r.x, r.bottom() + 2.0).with_look(MenuLook::ROUNDED).access_keys(false)
     }
@@ -871,6 +877,10 @@ impl Ui {
                 Dialog::prompt("Execute command", "A command to run when the collection is done".into(), &c.execute, "Command", Pending::Execute(c.id))
             }
             Cmd::PauseFor => Dialog::prompt("Pause for", "Pause downloading for how many minutes?".into(), "15", "Minutes", Pending::PauseFor),
+            Cmd::SpeedCustom => {
+                let now = format!("{:.2}", self.snap.custom_speed_limit_mbs.unwrap_or(15.0));
+                Dialog::prompt("Speed limit", "Limit downloading to how many MB/s?".into(), &now, "MB/s", Pending::SpeedCustom)
+            }
             Cmd::Eta => {
                 let c = first?;
                 let eta = if self.snap.speed_bps > 0.0 {
@@ -905,6 +915,7 @@ impl Ui {
             Pending::AskedPassword(id) => vec![Command::CancelPassword(*id)],
             Pending::Execute(id) => vec![Command::SetExecute(*id, value.trim().to_string())],
             Pending::PauseFor => value.trim().parse::<u32>().ok().filter(|m| *m > 0).map(Command::PauseFor).into_iter().collect(),
+            Pending::SpeedCustom => queue::parse_custom_speed(value).map(Command::SetCustomSpeedLimit).into_iter().collect(),
             _ => vec![],
         }
     }
@@ -1028,7 +1039,7 @@ impl Ui {
             }
         }
         // The speed limit, a button that opens its menu.
-        let label = queue::limit_text(self.snap.speed_limit_tag);
+        let label = queue::limit_label(self.snap.speed_limit_tag, self.snap.custom_speed_limit_mbs);
         // Two px over the measured width: at exactly the measured width the label is cut short.
         let w = menu_button::menu_button_w(p, &label, Kind::Subtle) + 2.0;
         self.speed_rect = Rect::new(x, y, w, button::HEIGHT);
@@ -1517,7 +1528,7 @@ mod tests {
                     ui.menu = Some(ui.queue_menu(40.0, 200.0));
                     paint(&mut ui, w, h);
                     ui.menu = None;
-                    for cmd in [Cmd::Delete, Cmd::Rename, Cmd::Password, Cmd::Execute, Cmd::PauseFor, Cmd::About, Cmd::Eta] {
+                    for cmd in [Cmd::Delete, Cmd::Rename, Cmd::Password, Cmd::Execute, Cmd::PauseFor, Cmd::SpeedCustom, Cmd::About, Cmd::Eta] {
                         ui.dialog = ui.dialog_for(cmd);
                         assert!(ui.dialog.is_some(), "{cmd:?} opens a dialog");
                         paint(&mut ui, w, h);
@@ -1574,6 +1585,8 @@ mod tests {
         assert_eq!(Ui::dialog_commands(&Pending::PauseFor, "30"), vec![Command::PauseFor(30)]);
         assert!(Ui::dialog_commands(&Pending::PauseFor, "soon").is_empty());
         assert!(Ui::dialog_commands(&Pending::PauseFor, "0").is_empty());
+        assert_eq!(Ui::dialog_commands(&Pending::SpeedCustom, "12.5"), vec![Command::SetCustomSpeedLimit(12.5)]);
+        assert!(Ui::dialog_commands(&Pending::SpeedCustom, "-1").is_empty());
         assert!(Ui::dialog_commands(&Pending::Password(1), "").is_empty());
     }
 
