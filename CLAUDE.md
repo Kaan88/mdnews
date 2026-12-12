@@ -23,7 +23,7 @@ System/Light/Dark brightness. Release 1.0.9 ships matching Windows, server and w
 See `ROADMAP.md` for active blockers and `CONTINUATION_PLAN.md` for gates.
 
 - Current app version: **1.0.9**
-- Current build date: **2026-11-20**
+- Current build date: **2026-12-12**
 - Historical reference: **AltBinz 0.48.4**
 - Platforms: Windows x64 desktop; headless server on Windows/Linux
 - UI: native Win32 (`windows` 0.61), light only; web UI egui 0.37 (WASM)
