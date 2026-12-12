@@ -18,6 +18,8 @@ serde_json = "1"
 # The MD shared toolkit, every crate at one commit of its main branch.
 mdshared-ui = { git = "https://github.com/Kaan88/markdown-shared-rs", rev = "bde29761f611af992ad128a39482e96253ab8e9d", features = ["host", "notify"] }
 mdshared-app = { git = "https://github.com/Kaan88/markdown-shared-rs", rev = "bde29761f611af992ad128a39482e96253ab8e9d" }
+# The toolkit updater's downloads (WinHTTP on Windows, the system libcurl elsewhere).
+mdshared-fetch = { git = "https://github.com/Kaan88/markdown-shared-rs", rev = "bde29761f611af992ad128a39482e96253ab8e9d" }
 mdshared-text = { git = "https://github.com/Kaan88/markdown-shared-rs", rev = "bde29761f611af992ad128a39482e96253ab8e9d" }
 
 [target.'cfg(target_os = "linux")'.dependencies]

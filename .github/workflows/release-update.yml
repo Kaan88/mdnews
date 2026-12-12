@@ -1,0 +1,69 @@
+# When a release is published, builds mdnews.exe (the MD shared toolkit window) and attaches it
+# with mdnews-update.txt, the toolkit updater's manifest: the version, the file's address and its
+# SHA-256. Installed copies read the manifest of the latest release
+# (releases/latest/download/mdnews-update.txt), download the exe, check the hash and swap it in.
+# The installer stays on the release for first installs.
+name: release-update
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the update to (v1.2.3)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: 1.99.1
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Build mdnews.exe
+        run: cargo build --release --locked -p mdnews
+      - name: Write the update manifest
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          version="${TAG#v}"
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/Cargo.toml | head -1)
+          if [ "$version" != "$crate" ]; then
+            echo "The tag says $version but desktop/Cargo.toml says $crate: the update would offer itself forever." >&2
+            exit 1
+          fi
+          mkdir -p update
+          cp target/release/mdnews.exe update/mdnews.exe
+          hash=$(sha256sum update/mdnews.exe | cut -d' ' -f1)
+          {
+            echo "manifest: 1"
+            echo "version: $version"
+            echo "windows-x86_64.asset: mdnews.exe"
+            echo "windows-x86_64.url: https://github.com/$REPO/releases/download/$TAG/mdnews.exe"
+            echo "windows-x86_64.sha256: $hash"
+          } > update/mdnews-update.txt
+          cat update/mdnews-update.txt
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" update/mdnews.exe update/mdnews-update.txt --clobber

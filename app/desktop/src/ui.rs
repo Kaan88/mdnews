@@ -14,6 +14,7 @@ use mdshared_ui::controls::field::{self, FramedField};
 use mdshared_ui::controls::{icon_button, menu_button};
 use mdshared_ui::gfx::{Face, Painter, Rect};
 use mdshared_ui::glyph;
+use mdshared_ui::infobar::{self, InfoBar, Parts};
 use mdshared_ui::menu::{Item, Look as MenuLook};
 use mdshared_ui::menu_strip::{self, MenuStrip, TopMenu};
 use mdshared_ui::overlay as sheet;
@@ -114,7 +115,7 @@ pub enum Cmd {
     ShutdownWhenDone,
     ChangeFolder,
     ChangeUnrarFolder,
-    NotYet(&'static str),
+    CheckUpdates,
 }
 
 /// The lists of the window.
@@ -329,6 +330,7 @@ pub enum Hot {
     StatsRetry,
     StatsSearch,
     EditorButton(usize),
+    UpdateBar(infobar::Hit),
 }
 
 /// What the window needs from the host to draw, so that drawing needs no host.
@@ -453,6 +455,10 @@ pub struct Ui {
     pub pressed: Option<Hot>,
     /// A short line the window shows for a few seconds (bottom right).
     pub note: Option<(String, Instant)>,
+    /// The update bar over the lists, and where its buttons were drawn.
+    pub update_bar: Option<InfoBar>,
+    pub update_parts: Parts,
+    update_rect: Rect,
     // Where things were last drawn: events hit-test against these.
     pub tools: Vec<(Rect, Tool)>,
     pub speed_rect: Rect,
@@ -496,6 +502,9 @@ impl Ui {
             hot: None,
             pressed: None,
             note: None,
+            update_bar: None,
+            update_parts: Parts::default(),
+            update_rect: Rect::default(),
             tools: vec![],
             speed_rect: Rect::default(),
             tab_rects: vec![],
@@ -737,7 +746,7 @@ impl Ui {
             "&Help",
             vec![
                 Node::new(it(Cmd::Home, "&Home page")),
-                Node::new(it(Cmd::NotYet("Check for updates"), "Check for &updates...")),
+                Node::new(it(Cmd::CheckUpdates, "Check for &updates...")),
                 Node::new(it(Cmd::About, &format!("&About {APP_NAME}")).sep()),
             ],
         );
@@ -875,7 +884,6 @@ impl Ui {
                 &format!("About {APP_NAME}"),
                 format!("{APP_NAME} {VERSION}\nA Usenet downloader, drawn with the MD shared toolkit."),
             ),
-            Cmd::NotYet(what) => Dialog::info(what, format!("{what} comes in a later step of the port to the MD shared toolkit.")),
             _ => return None,
         })
     }
@@ -1121,7 +1129,24 @@ impl Ui {
 
     fn draw_content(&mut self, p: &mut Painter, env: &Env) {
         let pal = self.pal;
-        let area = Self::content(env);
+        let mut area = Self::content(env);
+        self.update_rect = Rect::default();
+        self.update_parts = Parts::default();
+        if let Some(bar) = &self.update_bar {
+            let w = (area.w - 2.0 * PAD).max(0.0);
+            let h = bar.height(p, w);
+            let r = Rect::new(area.x + PAD, area.y + PAD, w, h);
+            let hover = match self.hot {
+                Some(Hot::UpdateBar(h)) => Some(h),
+                _ => None,
+            };
+            p.fill(Rect::new(area.x, area.y, area.w, h + 2.0 * PAD), pal.page);
+            infobar::draw_infobar(p, &pal, r, bar, hover);
+            self.update_parts = bar.parts(p, r);
+            self.update_rect = r;
+            let used = (h + 2.0 * PAD).min(area.h);
+            area = Rect::new(area.x, area.y + used, area.w, area.h - used);
+        }
         self.split_area = area;
         let lists = self.shown_lists();
         match lists.as_slice() {
@@ -1384,6 +1409,15 @@ impl Ui {
         }
         if let Some((_, t)) = self.tools.iter().find(|(r, _)| r.contains(x, y)) {
             return Some(Hot::Tool(*t));
+        }
+        if self.update_rect.contains(x, y) {
+            if let Some((id, _)) = self.update_parts.actions.iter().find(|(_, r)| r.contains(x, y)) {
+                return Some(Hot::UpdateBar(infobar::Hit::Action(*id)));
+            }
+            if self.update_parts.close.is_some_and(|r| r.contains(x, y)) {
+                return Some(Hot::UpdateBar(infobar::Hit::Close));
+            }
+            return None;
         }
         if self.speed_rect.contains(x, y) {
             return Some(Hot::Speed);

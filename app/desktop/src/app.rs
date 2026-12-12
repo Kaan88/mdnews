@@ -31,6 +31,9 @@ use crate::editor::{Btn, Done, Editor};
 use crate::power::{Power, PowerAct};
 use crate::tray::{self, Presence};
 use crate::handover::Handover;
+use crate::updates;
+use mdshared_app::updater::{self, Files as UpdateFiles, Stage, Updates};
+use mdshared_ui::infobar::Hit as BarHit;
 use mdshared_ui::window_state::Saver;
 use mdshared_ui::tray::Event as TrayEvent;
 use mdnews_core::shutdown::{self, Countdown, CountdownStep, ShutdownMode, ShutdownOutcome};
@@ -101,6 +104,13 @@ pub struct Window {
     /// The columns and lower pane height last written to the settings.
     saved_layouts: std::collections::BTreeMap<String, String>,
     saved_lower: Option<f32>,
+    /// The toolkit updater: where the update stands, the files it would replace (none for a
+    /// copy that cannot update itself), and its threads' answers.
+    updates: Updates,
+    update_files: Option<UpdateFiles>,
+    update_tx: mpsc::Sender<updater::Event>,
+    update_rx: mpsc::Receiver<updater::Event>,
+    proxy: Option<mdshared_ui::host::Proxy<()>>,
 }
 
 impl Window {
@@ -108,6 +118,7 @@ impl Window {
         let snap = engine.snapshot();
         let seq = snap.seq;
         let (picked_tx, picked_rx) = mpsc::channel();
+        let (update_tx, update_rx) = mpsc::channel();
         Window {
             ui: Ui::new(if dark { DARK } else { LIGHT }, snap),
             engine,
@@ -128,7 +139,108 @@ impl Window {
             place: Saver::new(),
             saved_layouts: Default::default(),
             saved_lower: None,
+            updates: Updates::default(),
+            update_files: None,
+            update_tx,
+            update_rx,
+            proxy: None,
         }
+    }
+
+    /// Hands an updater thread's answer to the window and wakes it.
+    fn update_post(&self) -> impl Fn(updater::Event) + Send + 'static {
+        let tx = self.update_tx.clone();
+        let proxy = self.proxy.clone();
+        move |ev| {
+            let _ = tx.send(ev);
+            if let Some(p) = &proxy {
+                p.send(());
+            }
+        }
+    }
+
+    /// Looks for a newer version; `manual` when the person asked, so the answer always shows.
+    fn check_updates(&mut self, cx: &mut Cx<'_, ()>, manual: bool) {
+        if matches!(self.updates.stage(), Stage::Installing(_) | Stage::Installed(_)) {
+            if manual {
+                let text = Updates::bar_label(&updates::APP, self.updates.stage());
+                self.ui.dialog = Some(Dialog::info("Update", text));
+                cx.request_redraw_all();
+            }
+            return;
+        }
+        if manual {
+            self.ui.say("Looking for a newer version", cx.now());
+        }
+        updater::spawn_check(updates::APP, manual, updates::fetch, self.update_post());
+    }
+
+    /// Starts the installation of the version on offer.
+    fn install_update(&mut self, cx: &mut Cx<'_, ()>) {
+        let Some(files) = self.update_files.clone() else {
+            self.ui.dialog = Some(Dialog::info("Update", updater::NOT_INSTALLED.to_string()));
+            cx.request_redraw_all();
+            return;
+        };
+        let Some(offer) = self.updates.begin() else { return };
+        self.updates.set_relaunch(mdshared_app::relaunch::target(Some(&files)));
+        self.log("Update", &format!("Downloading {} {}.", updates::APP.name, offer.version));
+        updater::spawn_install(updates::APP, offer, files, updates::fetch, self.update_post());
+        self.sync_update_bar(cx);
+    }
+
+    fn update_events(&mut self, cx: &mut Cx<'_, ()>) {
+        while let Ok(ev) = self.update_rx.try_recv() {
+            let message = match ev {
+                updater::Event::Checked { manual, result } => {
+                    if let Err(e) = &result {
+                        self.log("Update", &format!("Could not look for a newer version: {e}"));
+                    }
+                    self.updates.checked(&updates::APP, manual, result)
+                }
+                updater::Event::Installed(result) => {
+                    match &result {
+                        Ok(()) => self.log("Update", "The new version is installed."),
+                        Err(e) => self.log("Error", &format!("Update failed: {e}")),
+                    }
+                    self.updates.finished(&updates::APP, result)
+                }
+            };
+            if let Some(text) = message {
+                self.ui.dialog = Some(Dialog::info("Update", text));
+            }
+            // Install by itself once nothing is downloading, when that setting is on.
+            let auto = self.ui.snap.settings.get("auto_update").and_then(|v| v.as_bool()).unwrap_or(false);
+            if auto && self.update_files.is_some() && matches!(self.updates.stage(), Stage::Available(_)) && self.ui.snap.all_done {
+                self.install_update(cx);
+            }
+        }
+        self.sync_update_bar(cx);
+    }
+
+    fn sync_update_bar(&mut self, cx: &mut Cx<'_, ()>) {
+        let bar = updates::bar(&self.updates);
+        if bar != self.ui.update_bar {
+            self.ui.update_bar = bar;
+            cx.request_redraw_all();
+        }
+    }
+
+    fn update_bar_hit(&mut self, cx: &mut Cx<'_, ()>, hit: BarHit) {
+        match hit {
+            BarHit::Action(updates::UPDATE) => self.install_update(cx),
+            BarHit::Action(updates::RESTART) => {
+                if let Some(t) = self.updates.relaunch_target() {
+                    if let Ok(mut g) = updates::RELAUNCH.lock() {
+                        *g = Some(t.to_path_buf());
+                    }
+                    self.quit(cx);
+                }
+            }
+            BarHit::Close => self.updates.dismiss(),
+            BarHit::Action(_) => {}
+        }
+        self.sync_update_bar(cx);
     }
 
     /// Puts back the columns and pane height the settings remember, and takes them as saved.
@@ -420,6 +532,7 @@ impl Window {
         self.ui.menu = None;
         match cmd {
             Cmd::Exit => self.quit(cx),
+            Cmd::CheckUpdates => self.check_updates(cx, true),
             Cmd::ImportNzb => {
                 let start = self.download_dir();
                 for p in platform::pick_files(start.as_deref(), "NZB files", &["nzb"]) {
@@ -940,6 +1053,7 @@ impl Window {
                     WinButton::Min => cx.minimize(),
                 },
                 Some(Hot::Tool(t)) if !self.tool_disabled(t) => self.run(cx, t.cmd()),
+                Some(Hot::UpdateBar(h)) => self.update_bar_hit(cx, h),
                 _ => {}
             }
         }
@@ -1182,6 +1296,17 @@ impl App for Window {
             h.attach(cx.proxy());
         }
         if self.host.is_some() {
+            self.proxy = Some(cx.proxy());
+            let minutes = updates::interval(&self.ui.snap.settings);
+            self.update_files = updater::installed_files(&updates::APP);
+            if let Some(files) = self.update_files.clone() {
+                updater::spawn_at_launch(updates::APP, files, minutes > 0, updates::fetch, self.update_post());
+            }
+            if minutes > 0 {
+                cx.timer_at("update-check", Instant::now() + Duration::from_secs(minutes * 60));
+            }
+        }
+        if self.host.is_some() {
             let proxy = cx.proxy();
             self.presence = Some(Presence::open(move || {
                 proxy.send(());
@@ -1192,9 +1317,20 @@ impl App for Window {
     fn message(&mut self, cx: &mut Cx<'_, ()>, _message: ()) {
         self.tray_events(cx);
         self.handed_over(cx);
+        self.update_events(cx);
     }
 
     fn timer_fired(&mut self, cx: &mut Cx<'_, ()>, name: &str) {
+        if name == "update-check" {
+            let minutes = updates::interval(&self.ui.snap.settings);
+            if minutes > 0 {
+                if self.update_files.is_some() {
+                    self.check_updates(cx, false);
+                }
+                cx.timer_at("update-check", cx.now() + Duration::from_secs(minutes * 60));
+            }
+            return;
+        }
         if name == "place" {
             if let Some(v) = self.place.capture(cx.now(), cx.window()) {
                 self.send(vec![Command::MergeSettings(serde_json::json!({ "window_state": v }))]);

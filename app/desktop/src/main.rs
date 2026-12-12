@@ -14,6 +14,7 @@ mod editor;
 mod power;
 mod tray;
 mod handover;
+mod updates;
 mod stats;
 mod web;
 mod ui;
@@ -84,6 +85,8 @@ fn main() {
     }
     // One window per user: a second launch hands its NZB files over and ends.
     let settings_path = mdnews_core::model::settings_path();
+    // A restart after an update waits for the old window to be gone before it looks for one.
+    mdshared_app::relaunch::wait_for_predecessor(args.iter().cloned(), &settings_path);
     if handover::forward(&settings_path, &a.nzbs) {
         return;
     }
@@ -116,6 +119,13 @@ fn main() {
     if let Err(e) = host::run(config, window) {
         eprintln!("{APP_NAME}: {e}");
         std::process::exit(1);
+    }
+    // The window and the engine are gone: start the version an update installed, if asked.
+    let restart = updates::RELAUNCH.lock().ok().and_then(|mut g| g.take());
+    if let Some(target) = restart {
+        if let Err(e) = mdshared_app::relaunch::spawn(&target) {
+            eprintln!("{APP_NAME}: could not restart: {e}");
+        }
     }
 }
 
@@ -157,6 +167,11 @@ mod screenshot {
             Some("shutdown") => {
                 let c = mdnews_core::shutdown::Countdown { armed: true, until: Some(std::time::Instant::now() + std::time::Duration::from_secs(12)) };
                 ui.power = Some(crate::power::Power::open("Exit", &c, std::time::Instant::now()));
+            }
+            Some(d) if d.starts_with("update:") => {
+                let mut u = mdshared_app::updater::Updates::default();
+                u.preview(&d["update:".len()..]);
+                ui.update_bar = crate::updates::bar(&u);
             }
             Some("notes") => ui.editor = Some(crate::editor::Editor::notes("Ask Deniz about the second server.\nThe archive password for the tools set is in the mail from March.")),
             Some("rss") => {
