@@ -621,7 +621,7 @@ mod tests {
         let (mut host, api) = demo();
         host.settings.auto_unrar = false;
         let id = host.queue[0].id;
-        host.queue[0].status = newsqueue_core::model::ItemStatus::Queued;
+        host.queue[0].status = mdnews_core::model::ItemStatus::Queued;
         host.tick_local();
         assert!(!api.handle.snapshot().queue[0].unrar);
         for (action, enabled) in [("unpack-on", true), ("unpack-off", false)] {
