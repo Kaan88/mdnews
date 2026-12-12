@@ -1863,6 +1863,7 @@ name = "mdnews"
 version = "1.0.8"
 dependencies = [
  "mdnews-core",
+ "mdnews-server",
  "mdshared-app",
  "mdshared-text",
  "mdshared-ui",

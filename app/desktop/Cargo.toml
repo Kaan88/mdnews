@@ -12,6 +12,8 @@ a11y = ["mdshared-ui/a11y"]
 
 [dependencies]
 mdnews-core = { path = "../core" }
+# Web access: the JSON API and web UI, served from this process.
+mdnews-server = { path = "../server" }
 serde_json = "1"
 # The MD shared toolkit, every crate at one commit of its main branch.
 mdshared-ui = { git = "https://github.com/Kaan88/markdown-shared-rs", rev = "bde29761f611af992ad128a39482e96253ab8e9d", features = ["host", "notify"] }

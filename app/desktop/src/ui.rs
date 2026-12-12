@@ -105,6 +105,7 @@ pub enum Cmd {
     /// A row that only opens a submenu; never chosen.
     Submenu,
     /// What the dialogs, the setup and the updater bring in the next steps of the port.
+    Setup,
     NotYet(&'static str),
 }
 
@@ -226,6 +227,7 @@ impl Tool {
     }
 
     /// The tooltip and the name a screen reader reads.
+    #[allow(dead_code)] // Tooltips and screen reader names come in the accessibility step.
     pub fn name(self, paused: bool) -> &'static str {
         match self {
             Tool::Connect => "Connect to the Usenet servers",
@@ -256,7 +258,7 @@ impl Tool {
             Tool::Folder => Cmd::OpenDownloadFolder,
             Tool::Cleanup => Cmd::Cleanup,
             Tool::Scheduler => Cmd::Scheduler,
-            Tool::Setup => Cmd::NotYet("Setup"),
+            Tool::Setup => Cmd::Setup,
             Tool::Resume => Cmd::Resume,
             Tool::Hold => Cmd::Hold,
             Tool::Up => Cmd::Up,
@@ -305,7 +307,6 @@ pub struct Env {
     pub focused: bool,
     pub maximized: bool,
     pub high_contrast: bool,
-    pub now: Instant,
     pub caret_on: bool,
 }
 
@@ -393,6 +394,8 @@ pub struct Ui {
     pub strip: MenuStrip<Cmd>,
     pub menu: Option<Cascade<Cmd>>,
     pub dialog: Option<Dialog>,
+    /// Setup, while it is open.
+    pub setup: Option<crate::setup::Setup>,
     pub hot: Option<Hot>,
     pub pressed: Option<Hot>,
     /// A short line the window shows for a few seconds (bottom right).
@@ -404,7 +407,6 @@ pub struct Ui {
     pub lower_rects: Vec<Rect>,
     pub filter_rect: Rect,
     pub split_area: Rect,
-    pub menu_area: Rect,
 }
 
 impl Ui {
@@ -431,6 +433,7 @@ impl Ui {
             strip: MenuStrip::new(vec![]),
             menu: None,
             dialog: None,
+            setup: None,
             hot: None,
             pressed: None,
             note: None,
@@ -440,7 +443,6 @@ impl Ui {
             lower_rects: vec![],
             filter_rect: Rect::default(),
             split_area: Rect::default(),
-            menu_area: Rect::default(),
         };
         ui.set_snapshot(snap);
         ui.strip = ui.menus();
@@ -631,8 +633,9 @@ impl Ui {
         let tools = TopMenu::new(
             "&Tools",
             vec![
-                Node::new(it(Cmd::NotYet("Setup"), "&Setup...").hint("Ctrl+S")),
+                Node::new(it(Cmd::Setup, "&Setup...").hint("Ctrl+S")),
                 Node::new(it(Cmd::NotYet("RSS feeds"), "&RSS feeds...")),
+                Node::new(it(Cmd::RssTimer, "Refresh RSS on a &timer").checked(s.rss_timer)),
                 Node::new(it(Cmd::Scheduler, "Use the s&cheduler").checked(self.setting_bool("scheduler_enabled")).sep()),
                 Node::new(it(Cmd::NotYet("Shut down when done"), "Shut &down when done...")),
             ],
@@ -826,6 +829,14 @@ impl Ui {
         }
         if self.dialog.is_some() {
             self.draw_dialog(p, env);
+        }
+        if let Some(s) = &mut self.setup {
+            s.form.set_high_contrast(env.high_contrast);
+            s.form.draw(p, &pal, window, env.caret_on);
+            if let Some(e) = &mut s.server {
+                e.form.set_high_contrast(env.high_contrast);
+                e.form.draw(p, &pal, window, env.caret_on);
+            }
         }
         menu_strip::draw_menus(p, &pal, &mut self.strip, window);
         if let Some(m) = &mut self.menu {
@@ -1283,7 +1294,7 @@ mod tests {
     }
 
     fn paint(ui: &mut Ui, w: f32, h: f32) -> Env {
-        let env = Env { w, h, focused: true, maximized: false, high_contrast: false, now: Instant::now(), caret_on: true };
+        let env = Env { w, h, focused: true, maximized: false, high_contrast: false, caret_on: true };
         let mut gfx = Gfx::new();
         let mut bmp = Bitmap::new(w as u32, h as u32);
         let mut p = Painter::new(&mut bmp, &mut gfx, 1.0);

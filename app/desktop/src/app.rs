@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use mdnews_core::command::Command;
-use mdnews_core::model::HOME_URL;
+use mdnews_core::model::{HOME_URL, Settings};
 use mdnews_core::snapshot::EngineHandle;
 use mdshared_ui::chrome::WinButton;
 use mdshared_ui::gfx::{Painter, Rect};
@@ -15,11 +15,13 @@ use mdshared_ui::menu_strip::Outcome;
 use mdshared_ui::platform;
 use mdshared_ui::press;
 use mdshared_ui::rows::Nav;
+use mdshared_ui::settings::Outcome as SetupOutcome;
 use mdshared_ui::splitter::Axis;
 use mdshared_ui::submenu::{self, Cascade};
-use mdshared_ui::table::{HeaderHit, HeaderRelease};
+use mdshared_ui::table::HeaderRelease;
 use mdshared_ui::theme::{DARK, LIGHT};
 
+use crate::setup::{Act, Setup};
 use crate::ui::{Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
 
 /// How often the window takes the engine's newest snapshot.
@@ -58,7 +60,7 @@ impl Window {
 
     fn env(&self, cx: &Cx<'_, ()>, caret_on: bool) -> Env {
         let (w, h) = cx.size();
-        Env { w, h, focused: cx.focused(), maximized: cx.maximized(), high_contrast: cx.high_contrast(), now: cx.now(), caret_on }
+        Env { w, h, focused: cx.focused(), maximized: cx.maximized(), high_contrast: cx.high_contrast(), caret_on }
     }
 
     fn send(&mut self, commands: Vec<Command>) {
@@ -131,6 +133,10 @@ impl Window {
                 self.columns = Some(self.ui.columns_menu(id, l.header.x + 40.0, l.header.bottom()));
             }
             Cmd::SpeedMenu => self.ui.menu = Some(self.ui.speed_menu()),
+            Cmd::Setup => {
+                self.ui.setup = Some(Setup::open(&Settings::load(), 0));
+                self.ui.filter_focused = false;
+            }
             Cmd::Submenu => {}
             other => {
                 if let Some(d) = self.ui.dialog_for(other) {
@@ -199,6 +205,72 @@ impl Window {
             }
             _ => {}
         }
+    }
+
+    fn setup_event(&mut self, cx: &mut Cx<'_, ()>, event: &Event) {
+        let public = self.ui.snap.settings.clone();
+        let (px, py) = self.pointer;
+        let mods = cx.mods();
+        let Some(s) = &mut self.ui.setup else { return };
+        let in_server = s.server.is_some();
+        let form = s.top();
+        let out = match event {
+            Event::PointerMove { x, y } => {
+                self.pointer = (*x, *y);
+                form.pointer(*x, *y)
+            }
+            Event::Press { x, y, button: Button::Left, clicks } => form.press(*x, *y, mods, (*clicks).min(2) as u8),
+            Event::Release { x, y, button: Button::Left } => form.release(*x, *y),
+            Event::Wheel { dy, .. } => {
+                if form.wheel(px, py, *dy) {
+                    SetupOutcome::Redraw
+                } else {
+                    SetupOutcome::None
+                }
+            }
+            Event::Key(k) => match &k.name {
+                Some(n) => form.key_with_repeat(n, k.mods, k.text.as_deref(), k.repeat),
+                None => SetupOutcome::None,
+            },
+            Event::CloseRequested => SetupOutcome::Closed,
+            _ => SetupOutcome::None,
+        };
+        let act = if in_server { s.server_outcome(out, &public) } else { s.outcome(out, &public) };
+        self.setup_act(cx, act);
+    }
+
+    fn setup_act(&mut self, cx: &mut Cx<'_, ()>, act: Act) {
+        match act {
+            Act::None => return,
+            Act::Redraw => {}
+            Act::Closed => {
+                if let Some(s) = self.ui.setup.take() {
+                    let (on, bind, key) = s.web();
+                    if let Some(line) = crate::web::start(&self.engine, on, &bind, &key) {
+                        self.ui.say(line, cx.now());
+                    }
+                }
+            }
+            Act::Send(commands) => self.send(commands),
+            Act::Browse { id, folder, current } => {
+                let start = PathBuf::from(&current);
+                let picked = if folder {
+                    platform::pick_folder(Some(&start).filter(|p| p.is_dir()).map(|p| p.as_path()))
+                } else {
+                    let dir = start.parent().filter(|p| p.is_dir());
+                    platform::pick_files(dir, "Programs", &["exe"]).into_iter().next()
+                };
+                if let Some(path) = picked {
+                    let public = self.ui.snap.settings.clone();
+                    if let Some(s) = &mut self.ui.setup {
+                        let act = s.picked(id, path.to_string_lossy().into_owned(), &public);
+                        self.setup_act(cx, act);
+                        return;
+                    }
+                }
+            }
+        }
+        cx.request_redraw_all();
     }
 
     fn hover(&mut self, cx: &mut Cx<'_, ()>, x: f32, y: f32) {
@@ -321,7 +393,7 @@ impl Window {
             (KeyName::Char('d'), true, false, false) => Some(Cmd::Resume),
             (KeyName::Char('p'), true, false, false) => Some(Cmd::Hold),
             (KeyName::Char('e'), true, false, false) => Some(Cmd::NotYet("Export NZB")),
-            (KeyName::Char('s'), true, false, false) => Some(Cmd::NotYet("Setup")),
+            (KeyName::Char('s'), true, false, false) => Some(Cmd::Setup),
             (KeyName::Char('a'), true, false, false) => Some(Cmd::SelectAll),
             (KeyName::Char('f'), true, false, false) => Some(Cmd::Filter),
             (KeyName::Up, true, false, false) if self.ui.tab == Tab::Queue => Some(Cmd::Up),
@@ -557,7 +629,7 @@ impl App for Window {
             }
         }
         match &event {
-            Event::CloseRequested if self.ui.dialog.is_none() => {
+            Event::CloseRequested if self.ui.dialog.is_none() && self.ui.setup.is_none() => {
                 cx.exit();
                 return;
             }
@@ -575,6 +647,10 @@ impl App for Window {
                 cx.request_redraw_all();
             }
             _ => {}
+        }
+        if self.ui.setup.is_some() {
+            self.setup_event(cx, &event);
+            return;
         }
         if self.ui.dialog.is_some() {
             self.dialog_event(cx, &event);

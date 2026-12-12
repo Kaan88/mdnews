@@ -9,9 +9,10 @@
 
 mod app;
 mod queue;
+mod setup;
+mod web;
 mod ui;
 
-use std::time::Instant;
 
 use mdnews_core::command::Command;
 use mdnews_core::engine::{showcase_engine, Engine};
@@ -88,6 +89,10 @@ fn main() {
     for p in &a.nzbs {
         handle.send(Command::AddNzbFile(p.clone(), false));
     }
+    let (on, bind, key) = host.with(|e| (e.settings.web_access, e.settings.web_access_bind.clone(), e.settings.web_access_key.clone()));
+    if let Some(line) = web::start(&handle, on, &bind, &key) {
+        host.with(|e| e.log("Web", &line));
+    }
     let dark = a.dark.unwrap_or_else(mdshared_ui::platform::system_is_dark);
     let mut window = app::Window::new(handle, dark);
     window.ui.lower_shown = snap.settings.get("thread_list_visible").and_then(|v| v.as_bool()).unwrap_or(true);
@@ -101,6 +106,7 @@ fn main() {
 
 mod screenshot {
     use super::*;
+    use crate::setup::Setup;
     use crate::ui::{Cmd, Env, Tab, Ui};
     use mdshared_text::bitmap::Bitmap;
     use mdshared_ui::gfx::{Gfx, Painter};
@@ -128,6 +134,15 @@ mod screenshot {
             Some("delete") => ui.dialog = ui.dialog_for(Cmd::Delete),
             Some("rename") => ui.dialog = ui.dialog_for(Cmd::Rename),
             Some("about") => ui.dialog = ui.dialog_for(Cmd::About),
+            Some("server") => {
+                let mut setup = Setup::open(&host.with(|e| e.settings.clone()), 4);
+                setup.edit_server(Some(0));
+                ui.setup = Some(setup);
+            }
+            Some(d) if d.starts_with("setup") => {
+                let page = d.split(':').nth(1).and_then(|n| n.parse().ok()).unwrap_or(0);
+                ui.setup = Some(Setup::open(&host.with(|e| e.settings.clone()), page));
+            }
             _ => {}
         }
         if let Some(menu) = a.menu.as_deref() {
@@ -148,7 +163,7 @@ mod screenshot {
     }
 
     pub fn paint(ui: &mut Ui, (w, h): (f32, f32), scale: f32, path: &str) -> Result<(), String> {
-        let env = Env { w, h, focused: true, maximized: false, high_contrast: false, now: Instant::now(), caret_on: false };
+        let env = Env { w, h, focused: true, maximized: false, high_contrast: false, caret_on: false };
         let mut gfx = Gfx::new();
         let mut bmp = Bitmap::new((w * scale) as u32, (h * scale) as u32);
         {
