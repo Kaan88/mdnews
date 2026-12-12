@@ -7,6 +7,18 @@
 - Open dialogs remember the last successfully opened folder per picker across restarts. Cancel leaves it unchanged; missing folders fall back to Windows defaults.
 - 119 workspace tests passed, including real shell-dialog factories and folder persistence. Hidden scrolling tests passed at 96/192 DPI with 500-row fixtures across all five lists. See `app/UI_POLISH_AUDIT.md` for exact visual coverage and limits.
 
+## MD shared port (branch `mdnews-port`, 2026-12-12)
+
+The desktop window is being rebuilt on the MD shared toolkit (`app/desktop`,
+binary `mdnews`), toolkit parts only. Done: main window and lists, Setup,
+Statistics, Notes, RSS feeds, NZB export, folder pickers, engine messages and
+password prompts, Shut down when done, tray and notifications, one window per
+user, saved window place and columns, and updates through the toolkit
+updater (manifest with SHA-256 on each release; the installer stays for
+first installs). Left out until the toolkit has them: tree table, toolbar
+bar, status strip, sparkline, chart, week schedule grid, custom settings
+page content. Not merged to main.
+
 ## Active priorities (2026-11-20)
 
 Keep the shared Rust engine, server/Docker deployment, native Win32 desktop and

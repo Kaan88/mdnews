@@ -39,7 +39,9 @@ build-output file names and carry no label.
 ## 2. Repository layout
 
 Everything that is part of the application lives in `app/`. It is a Cargo
-workspace: `app/` is the desktop package (`mdnews`, native Win32), `app/core`
+workspace: `app/` is the old desktop package (`mdnews-win32`, native Win32),
+`app/desktop` is the new desktop window (`mdnews`, drawn with the MD shared
+toolkit `Kaan88/markdown-shared-rs` at one pinned rev; see §2a), `app/core`
 is `mdnews-core` (engine, no UI/Win32; modules `model`, `container`,
 `download`, `unrar`, `par2`, `rss`), `app/server` is `mdnews-server` (JSON
 API: a library used by the desktop's Web access plus the headless binary) and
@@ -47,6 +49,23 @@ API: a library used by the desktop's Web access plus the headless binary) and
 `web/build-web.ps1` into `web/dist`). Plain `cargo test` in `app/` runs the
 first three (`default-members`). `NQ_CONFIG` overrides `app_base()`; always pass
 `--config` to a dev server, or it shares the desktop's `app/` files.
+
+### 2a. The MD shared window (`app/desktop`, branch `mdnews-port`)
+
+Uses only what the toolkit provides. `app.rs` is the window (events, engine
+host, tray, pickers, updater, single instance), `ui.rs` the model and drawing,
+`queue.rs` the lists, `setup.rs` the Setup pages, `stats.rs` Statistics,
+`editor.rs` Notes/RSS feeds, `power.rs` Shut down when done, `tray.rs` the
+tray and notifications, `handover.rs` one window per user, `updates.rs` the
+toolkit updater (`mdnews-update.txt` on each release, written by
+`.github/workflows/release-update.yml`; the tag must equal
+`desktop/Cargo.toml`'s version). Window place, list columns and pane height
+are saved as `window_state`, `table_layouts` and `thread_list_height`.
+Screenshots: `target/debug/mdnews --screenshot out.png [--dialog NAME]`, run
+from `app/` (dialogs: `stats:N`, `notes`, `rss`, `shutdown`, `setup:N`,
+`server`, `update:available|installing|installed`). Not in the toolkit and so
+not ported: tree table, toolbar bar, status strip, sparkline, chart, week
+schedule grid, custom settings page content.
 
 | Path | Purpose |
 |---|---|
