@@ -2116,28 +2116,11 @@ fn item_command(id: i32, main: HWND) {
     send_cmd(cmd);
 }
 
-fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
-}
-
 fn export_nzb(main: HWND, id: u64) {
     let Some(c) = with_engine(|e| e.queue.iter().find(|c| c.id == id).cloned()) else { return };
     let name = format!("{}.nzb", sanitize_folder(&c.subject));
     let Some(path) = pick::save_file(main, "Export NZB", &name, &[("NZB files", "*.nzb")], "nzb") else { return };
-    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<nzb xmlns=\"http://www.newzbin.com/DTD/2003/nzb\">\n");
-    for f in &c.files {
-        xml.push_str(&format!(
-            "  <file subject=\"{}\" poster=\"{}\" date=\"0\">\n    <groups><group>{}</group></groups>\n    <segments>\n",
-            xml_escape(&f.name),
-            xml_escape(&c.poster),
-            xml_escape(&c.group)
-        ));
-        for s in &f.segments {
-            xml.push_str(&format!("      <segment bytes=\"{}\" number=\"{}\">{}</segment>\n", s.bytes, s.number, xml_escape(&s.id)));
-        }
-        xml.push_str("    </segments>\n  </file>\n");
-    }
-    xml.push_str("</nzb>\n");
+    let xml = mdnews_core::model::nzb_xml(&c);
     match std::fs::write(&path, xml) {
         Ok(()) => {
             with_engine(|e| e.log("Main", &format!("Exported NZB to {path}")));

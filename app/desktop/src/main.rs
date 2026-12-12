@@ -10,6 +10,7 @@
 mod app;
 mod queue;
 mod setup;
+mod editor;
 mod stats;
 mod web;
 mod ui;
@@ -97,12 +98,14 @@ fn main() {
     let dark = a.dark.unwrap_or_else(mdshared_ui::platform::system_is_dark);
     let mut window = app::Window::new(handle, dark);
     window.ui.lower_shown = snap.settings.get("thread_list_visible").and_then(|v| v.as_bool()).unwrap_or(true);
+    // The window drains the engine's events and reads whole collections through the host; it
+    // stops the engine's thread when the window closes.
+    window.host = Some(host);
     let config = Config::new(APP_NAME).size(1280.0, 800.0).min_size(760.0, 480.0).app_id("mdnews").dark(dark);
     if let Err(e) = host::run(config, window) {
         eprintln!("{APP_NAME}: {e}");
         std::process::exit(1);
     }
-    drop(host);
 }
 
 mod screenshot {
@@ -139,6 +142,11 @@ mod screenshot {
                 let mut setup = Setup::open(&host.with(|e| e.settings.clone()), 4);
                 setup.edit_server(Some(0));
                 ui.setup = Some(setup);
+            }
+            Some("notes") => ui.editor = Some(crate::editor::Editor::notes("Ask Deniz about the second server.\nThe archive password for the tools set is in the mail from March.")),
+            Some("rss") => {
+                let filters = ui.snap.settings.get("rss_filters").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                ui.editor = Some(crate::editor::Editor::rss_feeds(&ui.snap.rss_urls.clone(), &filters));
             }
             Some(d) if d.starts_with("stats") => {
                 let page = d.split(':').nth(1).and_then(|n| n.parse().ok()).unwrap_or(0);

@@ -2,10 +2,13 @@
 //! engine's snapshots taken in on a timer.
 
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use mdnews_core::command::Command;
-use mdnews_core::model::{HOME_URL, Settings};
+use mdnews_core::model::{nzb_xml, sanitize_folder, HOME_URL, Settings};
+use mdnews_core::engine::Event as EngineEvent;
+use mdnews_core::host::EngineHost;
 use mdnews_core::snapshot::EngineHandle;
 use mdshared_ui::chrome::WinButton;
 use mdshared_ui::gfx::{Painter, Rect};
@@ -22,13 +25,22 @@ use mdshared_ui::table::HeaderRelease;
 use mdshared_ui::theme::{DARK, LIGHT};
 
 use crate::setup::{Act, Setup};
+use mdshared_ui::textarea::Outcome as TextOutcome;
 use crate::stats::StatsView;
+use crate::editor::{Btn, Done, Editor};
 use crate::ui::{Dialog, Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
 
 /// How often the window takes the engine's newest snapshot.
 const REFRESH: Duration = Duration::from_millis(250);
 /// How long a short note stays.
 const NOTE_FOR: Duration = Duration::from_secs(4);
+
+/// What a native picker chose.
+enum Picked {
+    Folder(u64, String),
+    UnrarFolder(u64, String),
+    Export(u64, PathBuf),
+}
 
 pub struct Window {
     pub ui: Ui,
@@ -41,12 +53,21 @@ pub struct Window {
     header_press: Option<ListId>,
     split_drag: bool,
     pointer: (f32, f32),
+    /// The engine's host, for what a snapshot does not carry: its events (messages, password
+    /// requests) and the whole collections an NZB export needs. None in tests and screenshots.
+    pub host: Option<EngineHost>,
+    /// What a native picker chose, from its helper thread.
+    picked_tx: mpsc::Sender<Picked>,
+    picked_rx: mpsc::Receiver<Picked>,
+    /// Engine events waiting for the dialog in front to close.
+    waiting: std::collections::VecDeque<EngineEvent>,
 }
 
 impl Window {
     pub fn new(engine: EngineHandle, dark: bool) -> Window {
         let snap = engine.snapshot();
         let seq = snap.seq;
+        let (picked_tx, picked_rx) = mpsc::channel();
         Window {
             ui: Ui::new(if dark { DARK } else { LIGHT }, snap),
             engine,
@@ -56,6 +77,10 @@ impl Window {
             header_press: None,
             split_drag: false,
             pointer: (0.0, 0.0),
+            host: None,
+            picked_tx,
+            picked_rx,
+            waiting: std::collections::VecDeque::new(),
         }
     }
 
@@ -80,11 +105,66 @@ impl Window {
             self.ui.set_snapshot(snap);
             cx.request_redraw_all();
         }
+        if let Some(h) = &mut self.host {
+            self.waiting.extend(h.with(|e| e.take_events()));
+        }
+        self.engine_events(cx);
+        while let Ok(p) = self.picked_rx.try_recv() {
+            self.picked(cx, p);
+        }
         if let Some((_, at)) = &self.ui.note {
             if cx.now().duration_since(*at) > NOTE_FOR {
                 self.ui.note = None;
                 cx.request_redraw_all();
             }
+        }
+    }
+
+    fn picked(&mut self, cx: &mut Cx<'_, ()>, p: Picked) {
+        match p {
+            Picked::Folder(id, f) => self.send(vec![Command::SetFolder(id, f)]),
+            Picked::UnrarFolder(id, f) => self.send(vec![Command::SetUnrarFolder(id, f)]),
+            Picked::Export(id, path) => {
+                let Some(h) = &mut self.host else { return };
+                let Some(c) = h.with(|e| e.queue.iter().find(|c| c.id == id).cloned()) else { return };
+                match std::fs::write(&path, nzb_xml(&c)) {
+                    Ok(()) => {
+                        let line = format!("Exported NZB to {}", path.display());
+                        h.with(|e| e.log("Main", &line));
+                        self.ui.say("NZB exported", cx.now());
+                    }
+                    Err(e) => self.ui.dialog = Some(Dialog::info("Export NZB", format!("Cannot write {}:\n{e}", path.display()))),
+                }
+            }
+        }
+        cx.request_redraw_all();
+    }
+
+    /// Shows what the engine asked for. A toast shows at once; a message, a password request
+    /// or the feeds editor waits until nothing else is open over the window.
+    fn engine_events(&mut self, cx: &mut Cx<'_, ()>) {
+        while let Some(ev) = self.waiting.front() {
+            let busy = self.ui.dialog.is_some() || self.ui.editor.is_some() || self.ui.setup.is_some();
+            match ev {
+                EngineEvent::Toast(t) => {
+                    let t = t.clone();
+                    self.ui.say(t, cx.now());
+                }
+                EngineEvent::Notify(title, text) => {
+                    let line = format!("{title}: {text}");
+                    self.ui.say(line, cx.now());
+                }
+                _ if busy => return,
+                EngineEvent::Message(title, text) => self.ui.dialog = Some(Dialog::info(title, text.clone())),
+                EngineEvent::PasswordNeeded(id) => {
+                    let id = *id;
+                    let name = self.ui.snap.queue.iter().find(|r| r.id == id).map(|r| r.subject.clone()).unwrap_or_default();
+                    self.ui.dialog = Some(Dialog::password(&name, Pending::AskedPassword(id)));
+                }
+                EngineEvent::RssFeedsNeeded => self.run(cx, Cmd::RssFeeds),
+            }
+            self.waiting.pop_front();
+            cx.request_redraw_all();
         }
     }
 
@@ -134,6 +214,47 @@ impl Window {
                 self.columns = Some(self.ui.columns_menu(id, l.header.x + 40.0, l.header.bottom()));
             }
             Cmd::SpeedMenu => self.ui.menu = Some(self.ui.speed_menu()),
+            Cmd::ExportNzb => {
+                let Some(c) = self.ui.selected().first().map(|c| (c.id, c.subject.clone())) else { return };
+                let dir = self.ui.snap.settings.get("download_dir").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let start = PathBuf::from(dir).join(format!("{}.nzb", sanitize_folder(&c.1)));
+                let tx = self.picked_tx.clone();
+                platform::pick_save_async(&start, move |path| {
+                    if let Some(p) = path {
+                        let _ = tx.send(Picked::Export(c.0, p));
+                    }
+                });
+            }
+            Cmd::ChangeFolder | Cmd::ChangeUnrarFolder => {
+                let Some(c) = self.ui.selected().first().map(|c| (*c).clone()) else { return };
+                let unrar = cmd == Cmd::ChangeUnrarFolder;
+                let start = if !unrar {
+                    c.folder.clone()
+                } else if c.unrar_folder.is_empty() {
+                    self.ui.snap.settings.get("unrar_dir").and_then(|v| v.as_str()).unwrap_or("").to_string()
+                } else {
+                    c.unrar_folder.clone()
+                };
+                let start = PathBuf::from(start);
+                let tx = self.picked_tx.clone();
+                let id = c.id;
+                platform::pick_folder_async(Some(&start).filter(|p| p.is_dir()).map(|p| p.as_path()), move |path| {
+                    if let Some(p) = path {
+                        let f = p.to_string_lossy().into_owned();
+                        let _ = tx.send(if unrar { Picked::UnrarFolder(id, f) } else { Picked::Folder(id, f) });
+                    }
+                });
+            }
+            Cmd::Notes => {
+                let text = self.ui.snap.settings.get("notes").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                self.ui.filter_focused = false;
+                self.ui.editor = Some(Editor::notes(&text));
+            }
+            Cmd::RssFeeds => {
+                let filters = self.ui.snap.settings.get("rss_filters").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                self.ui.filter_focused = false;
+                self.ui.editor = Some(Editor::rss_feeds(&self.ui.snap.rss_urls, &filters));
+            }
             Cmd::Statistics => {
                 self.ui.stats = Some(StatsView::new(0));
                 self.ui.history.sel.reset();
@@ -193,6 +314,8 @@ impl Window {
                     self.ui.say(if n == 1 { "Removed from the queue".to_string() } else { format!("Removed {n} collections") }, cx.now());
                 }
                 self.send(commands);
+            } else {
+                self.send(Ui::dialog_cancel_commands(&d.pending));
             }
         }
         cx.request_redraw_all();
@@ -225,6 +348,75 @@ impl Window {
                 self.ui.pressed = None;
                 cx.request_redraw_all();
             }
+            _ => {}
+        }
+    }
+
+    fn editor_done(&mut self, cx: &mut Cx<'_, ()>, done: Done) {
+        if let Done::Saved(cmds, said) = done {
+            self.send(cmds);
+            self.ui.say(said, cx.now());
+        }
+        self.ui.editor = None;
+        cx.request_redraw_all();
+    }
+
+    fn editor_event(&mut self, cx: &mut Cx<'_, ()>, event: Event) {
+        let Some(e) = &mut self.ui.editor else { return };
+        // The text areas first: each sees pointer events, the focused one the keys.
+        for i in 0..e.panes.len() {
+            let area = e.area(i);
+            if !area.valid() {
+                continue;
+            }
+            let focused = i == e.focus;
+            let out = e.panes[i].area.on_event(cx, area, focused, &event);
+            if out == TextOutcome::Focus {
+                e.focus = i;
+                cx.request_redraw_all();
+            }
+            if out.taken() {
+                return;
+            }
+        }
+        match event {
+            Event::CloseRequested => self.editor_done(cx, Done::Closed),
+            Event::PointerMove { x, y } => self.hover(cx, x, y),
+            Event::Press { x, y, button: Button::Left, .. } => {
+                let env = self.env(cx, false);
+                self.ui.pressed = self.ui.hit(&env, x, y);
+                cx.request_redraw_all();
+            }
+            Event::Release { x, y, .. } => {
+                let env = self.env(cx, false);
+                let hit = self.ui.hit(&env, x, y);
+                let pressed = self.ui.pressed.take();
+                cx.request_redraw_all();
+                if let (Some(Hot::EditorButton(i)), true) = (hit, hit == pressed) {
+                    let Some(e) = &self.ui.editor else { return };
+                    match e.buttons.get(i).map(|b| b.1) {
+                        Some(Btn::Save) => {
+                            let done = e.save();
+                            self.editor_done(cx, done);
+                        }
+                        Some(Btn::Cancel) => self.editor_done(cx, Done::Closed),
+                        Some(Btn::Help) => self.ui.dialog = Some(Dialog::info("Filter help", crate::editor::FILTER_HELP.into())),
+                        None => {}
+                    }
+                }
+            }
+            Event::Key(k) => match (&k.name, k.mods.ctrl) {
+                (Some(KeyName::Escape), _) => self.editor_done(cx, Done::Closed),
+                (Some(KeyName::Enter), true) | (Some(KeyName::Char('s')), true) => {
+                    let done = e.save();
+                    self.editor_done(cx, done);
+                }
+                (Some(KeyName::Tab), false) => {
+                    e.cycle(k.mods.shift);
+                    cx.request_redraw_all();
+                }
+                _ => {}
+            },
             _ => {}
         }
     }
@@ -516,7 +708,7 @@ impl Window {
             (KeyName::Char('o'), true, false, false) => Some(Cmd::ImportNzb),
             (KeyName::Char('d'), true, false, false) => Some(Cmd::Resume),
             (KeyName::Char('p'), true, false, false) => Some(Cmd::Hold),
-            (KeyName::Char('e'), true, false, false) => Some(Cmd::NotYet("Export NZB")),
+            (KeyName::Char('e'), true, false, false) => Some(Cmd::ExportNzb),
             (KeyName::Char('s'), true, false, false) => Some(Cmd::Setup),
             (KeyName::Char('a'), true, false, false) => Some(Cmd::SelectAll),
             (KeyName::Char('f'), true, false, false) => Some(Cmd::Filter),
@@ -735,6 +927,14 @@ impl App for Window {
         if self.ui.filter.on_timer(cx, &mut self.ui.filter_input, r, name).taken() {
             return;
         }
+        if let Some(e) = &mut self.ui.editor {
+            for i in 0..e.panes.len() {
+                let area = e.area(i);
+                if e.panes[i].area.on_timer(cx, area, name).taken() {
+                    return;
+                }
+            }
+        }
         if let Some(s) = &mut self.ui.stats {
             let r = s.search_rect;
             if s.search.on_timer(cx, &mut s.input, r, name).taken() {
@@ -784,6 +984,11 @@ impl App for Window {
         }
         if self.ui.dialog.is_some() {
             self.dialog_event(cx, &event);
+            self.wake(cx);
+            return;
+        }
+        if self.ui.editor.is_some() {
+            self.editor_event(cx, event);
             self.wake(cx);
             return;
         }
@@ -856,6 +1061,14 @@ impl App for Window {
     }
 
     fn draw(&mut self, cx: &mut Cx<'_, ()>, p: &mut Painter, _damage: Rect) {
+        if let Some(e) = &mut self.ui.editor {
+            let focused = cx.focused();
+            let i = e.focus;
+            let caret_on = e.panes[i].area.blink_caret(cx.anim(), "caret", self.blink, focused);
+            let env = self.env(cx, caret_on);
+            self.ui.draw(p, &env);
+            return;
+        }
         let stats_search = self.ui.stats.as_ref().is_some_and(|s| s.search_focused);
         let caret_on = self.ui.filter_focused || stats_search || self.ui.dialog.as_ref().is_some_and(|d| d.field.is_some());
         let caret_on = if caret_on {

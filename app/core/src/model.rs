@@ -778,6 +778,29 @@ pub fn file_name_from_subject(subject: &str) -> String {
     }
     s
 }
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// The collection as an NZB file: every file with its group and segments.
+pub fn nzb_xml(c: &Collection) -> String {
+    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<nzb xmlns=\"http://www.newzbin.com/DTD/2003/nzb\">\n");
+    for f in &c.files {
+        xml.push_str(&format!(
+            "  <file subject=\"{}\" poster=\"{}\" date=\"0\">\n    <groups><group>{}</group></groups>\n    <segments>\n",
+            xml_escape(&f.name),
+            xml_escape(&c.poster),
+            xml_escape(&c.group)
+        ));
+        for s in &f.segments {
+            xml.push_str(&format!("      <segment bytes=\"{}\" number=\"{}\">{}</segment>\n", s.bytes, s.number, xml_escape(&s.id)));
+        }
+        xml.push_str("    </segments>\n  </file>\n");
+    }
+    xml.push_str("</nzb>\n");
+    xml
+}
+
 pub fn sanitize_folder(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for c in name.chars() {
@@ -1453,6 +1476,27 @@ pub fn timestamp_from_str(s: &str) -> Option<DateTime<Utc>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_exported_nzb_reads_back_with_the_same_files_and_segments() {
+        let mut c = sample_queue(&Settings::default()).remove(0);
+        c.group = "alt.binaries.test".into();
+        c.poster = "Poster <p@example.invalid>".into();
+        for (i, f) in c.files.iter_mut().enumerate() {
+            f.segments = (1..=3).map(|n| Segment { number: n, bytes: 1000 + n as u64, id: format!("part{i}.{n}&x@example.invalid") }).collect();
+        }
+        let path = std::env::temp_dir().join(format!("mdnews-export-{}.nzb", std::process::id()));
+        std::fs::write(&path, nzb_xml(&c)).unwrap();
+        let parsed = parse_nzb(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(parsed.files.len(), c.files.len());
+        assert_eq!(parsed.group, c.group);
+        assert_eq!(parsed.poster, c.poster);
+        for (a, b) in parsed.files.iter().zip(&c.files) {
+            assert_eq!(a.segments.len(), 3);
+            assert_eq!(a.segments[2].id, b.segments[2].id);
+        }
+    }
 
     #[test]
     fn a_newsqueue_data_file_is_renamed_to_its_mdnews_name_once() {

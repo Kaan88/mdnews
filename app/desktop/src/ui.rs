@@ -108,6 +108,11 @@ pub enum Cmd {
     Setup,
     Statistics,
     RetryHistory,
+    Notes,
+    RssFeeds,
+    ExportNzb,
+    ChangeFolder,
+    ChangeUnrarFolder,
     NotYet(&'static str),
 }
 
@@ -304,6 +309,7 @@ pub enum Hot {
     StatsClose,
     StatsRetry,
     StatsSearch,
+    EditorButton(usize),
 }
 
 /// What the window needs from the host to draw, so that drawing needs no host.
@@ -323,6 +329,8 @@ pub enum Pending {
     Delete(Vec<u64>),
     Rename(u64),
     Password(u64),
+    /// The engine asked for an archive password while unpacking: Cancel gives up the unpack.
+    AskedPassword(u64),
     Execute(u64),
     PauseFor,
     Info,
@@ -362,6 +370,15 @@ impl Dialog {
         f.field_mut().set_text(value);
         let mut d = Dialog::confirm(title, text, "OK", Kind::Primary, pending);
         d.field = Some(f);
+        d
+    }
+
+    /// A password prompt whose field shows dots.
+    pub fn password(subject: &str, pending: Pending) -> Dialog {
+        let mut d = Dialog::prompt("Archive password", format!("Password for the archives of {subject}"), "", "Password", pending);
+        if let Some(f) = &mut d.field {
+            f.field_mut().set_secret(true);
+        }
         d
     }
 
@@ -407,6 +424,8 @@ pub struct Ui {
     pub setup: Option<crate::setup::Setup>,
     /// Statistics, while it is open.
     pub stats: Option<crate::stats::StatsView>,
+    /// Notes or RSS feeds, while open.
+    pub editor: Option<crate::editor::Editor>,
     pub hot: Option<Hot>,
     pub pressed: Option<Hot>,
     /// A short line the window shows for a few seconds (bottom right).
@@ -448,6 +467,7 @@ impl Ui {
             dialog: None,
             setup: None,
             stats: None,
+            editor: None,
             hot: None,
             pressed: None,
             note: None,
@@ -629,7 +649,7 @@ impl Ui {
                 Node::new(it(Cmd::Bottom, "Move to &bottom").enabled(any)),
                 Node::new(it(Cmd::Rename, "Re&name...").enabled(one).sep()),
                 Node::new(it(Cmd::Password, "Archive pass&word...").enabled(one)),
-                Node::new(it(Cmd::NotYet("Export NZB"), "&Export NZB...").hint("Ctrl+E").enabled(one)),
+                Node::new(it(Cmd::ExportNzb, "&Export NZB...").hint("Ctrl+E").enabled(one)),
                 Node::new(it(Cmd::Unpack, "Unpac&k now").enabled(any)),
                 Node::new(it(Cmd::Delete, "&Delete").hint("Del").enabled(any).sep()),
                 Node::new(it(Cmd::Cleanup, "&Clean up finished")),
@@ -645,14 +665,14 @@ impl Ui {
                 Node::new(it(Cmd::LowerPane, "Files and &connections pane").hint("F9").checked(self.lower_shown).sep()),
                 Node::new(it(Cmd::Columns, "Colu&mns...")),
                 Node::new(it(Cmd::Statistics, "&Statistics...").sep()),
-                Node::new(it(Cmd::NotYet("Notes"), "&Notes...")),
+                Node::new(it(Cmd::Notes, "&Notes...")),
             ],
         );
         let tools = TopMenu::new(
             "&Tools",
             vec![
                 Node::new(it(Cmd::Setup, "&Setup...").hint("Ctrl+S")),
-                Node::new(it(Cmd::NotYet("RSS feeds"), "&RSS feeds...")),
+                Node::new(it(Cmd::RssFeeds, "&RSS feeds...")),
                 Node::new(it(Cmd::RssTimer, "Refresh RSS on a &timer").checked(s.rss_timer)),
                 Node::new(it(Cmd::Scheduler, "Use the s&cheduler").checked(self.setting_bool("scheduler_enabled")).sep()),
                 Node::new(it(Cmd::NotYet("Shut down when done"), "Shut &down when done...")),
@@ -685,12 +705,12 @@ impl Ui {
             Node::new(it(Cmd::Bottom, "Move to &bottom")),
             Node::new(it(Cmd::UnrarToggle, "Unpack after &download").checked(unrar).sep()),
             Node::new(it(Cmd::Unpack, "Unpac&k now")),
-            Node::new(it(Cmd::NotYet("Change download folder"), "Change download &folder...").enabled(one)),
-            Node::new(it(Cmd::NotYet("Change unrar folder"), "Change unrar f&older...").enabled(one)),
+            Node::new(it(Cmd::ChangeFolder, "Change download &folder...").enabled(one)),
+            Node::new(it(Cmd::ChangeUnrarFolder, "Change unrar f&older...").enabled(one)),
             Node::new(it(Cmd::Password, "Archive pass&word...").enabled(one)),
             Node::new(it(Cmd::Execute, "E&xecute command...").enabled(one)),
             Node::new(it(Cmd::Rename, "Re&name...").enabled(one)),
-            Node::new(it(Cmd::NotYet("Export NZB"), "&Export NZB...").hint("Ctrl+E").enabled(one)),
+            Node::new(it(Cmd::ExportNzb, "&Export NZB...").hint("Ctrl+E").enabled(one)),
             Node::new(it(Cmd::OpenFolder, "Open download f&older").enabled(one)),
             Node::new(it(Cmd::Eta, "Estimated time &left").enabled(one)),
             Node::new(it(Cmd::ResumeAll, "Resume a&ll").sep()),
@@ -775,7 +795,7 @@ impl Ui {
             }
             Cmd::Password => {
                 let c = first?;
-                Dialog::prompt("Archive password", format!("Password for the archives of {}", c.subject), "", "Password", Pending::Password(c.id))
+                Dialog::password(&c.subject, Pending::Password(c.id))
             }
             Cmd::Execute => {
                 let c = first?;
@@ -800,12 +820,21 @@ impl Ui {
         })
     }
 
+    /// The engine commands for a dialog's Cancel (or Escape, or closing it).
+    pub fn dialog_cancel_commands(pending: &Pending) -> Vec<Command> {
+        match pending {
+            Pending::AskedPassword(id) => vec![Command::CancelPassword(*id)],
+            _ => vec![],
+        }
+    }
+
     /// The engine command for a dialog's OK, from what was typed.
     pub fn dialog_commands(pending: &Pending, value: &str) -> Vec<Command> {
         match pending {
             Pending::Delete(ids) => ids.iter().map(|id| Command::Delete(*id)).collect(),
             Pending::Rename(id) if !value.trim().is_empty() => vec![Command::Rename(*id, value.trim().to_string())],
-            Pending::Password(id) if !value.is_empty() => vec![Command::SubmitPassword(*id, value.to_string())],
+            Pending::Password(id) | Pending::AskedPassword(id) if !value.is_empty() => vec![Command::SubmitPassword(*id, value.to_string())],
+            Pending::AskedPassword(id) => vec![Command::CancelPassword(*id)],
             Pending::Execute(id) => vec![Command::SetExecute(*id, value.trim().to_string())],
             Pending::PauseFor => value.trim().parse::<u32>().ok().filter(|m| *m > 0).map(Command::PauseFor).into_iter().collect(),
             _ => vec![],
@@ -847,6 +876,9 @@ impl Ui {
         }
         if self.stats.is_some() {
             self.draw_stats(p, env);
+        }
+        if self.editor.is_some() {
+            self.draw_editor(p, env);
         }
         if self.dialog.is_some() {
             self.draw_dialog(p, env);
@@ -1246,6 +1278,9 @@ impl Ui {
     pub fn hit(&self, env: &Env, x: f32, y: f32) -> Option<Hot> {
         if let Some(d) = &self.dialog {
             return d.button_rects.iter().position(|r| r.contains(x, y)).map(Hot::DialogButton);
+        }
+        if let Some(e) = &self.editor {
+            return e.button_at(x, y).map(Hot::EditorButton);
         }
         if let Some(s) = &self.stats {
             if let Some(i) = s.tab_rects.iter().position(|r| r.contains(x, y)) {
