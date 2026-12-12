@@ -1,11 +1,11 @@
-//! mdnewz headless server (GUI_PLAN Phase 1, first slice).
+//! mdnews headless server (GUI_PLAN Phase 1, first slice).
 //!
 //! Runs the engine on its own thread and serves a JSON API with `tiny_http`
 //! (blocking, no async runtime). Front ends change the engine only through
 //! `Command`s and read it only through the secret-free `Snapshot`.
 //!
 //! ```text
-//! mdnewz-server [--bind 127.0.0.1:8480] [--config DIR] [--api-key KEY]
+//! mdnews-server [--bind 127.0.0.1:8480] [--config DIR] [--api-key KEY]
 //! ```
 //!
 //! `--config` (or `NQ_CONFIG`) is where settings, queue, history, stats and
@@ -31,10 +31,10 @@
 //! POST /api/queue/ID/(pause|resume|delete|up|down|top|bottom|unpack|password)
 //! ```
 
-use mdnewz_core::engine::{Engine, Event};
-use mdnewz_core::host::{EngineHost, TICK_INTERVAL};
-use mdnewz_core::model::{app_base, Settings, VERSION};
-use mdnewz_server::{spawn, web_dir, Api, DEFAULT_BIND};
+use mdnews_core::engine::{Engine, Event};
+use mdnews_core::host::{EngineHost, TICK_INTERVAL};
+use mdnews_core::model::{app_base, Settings, VERSION};
+use mdnews_server::{spawn, web_dir, Api, DEFAULT_BIND};
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -64,7 +64,7 @@ fn parse_args() -> Result<Args, String> {
             "--demo" => args.demo = true,
             "--health-check" => args.health_check = true,
             "-h" | "--help" => {
-                println!("mdnewz-server [--bind {DEFAULT_BIND}] [--config DIR] [--api-key KEY] [--web DIR] [--demo] [--health-check]");
+                println!("mdnews-server [--bind {DEFAULT_BIND}] [--config DIR] [--api-key KEY] [--web DIR] [--demo] [--health-check]");
                 std::process::exit(0);
             }
             other => return Err(format!("unknown argument: {other}")),
@@ -112,13 +112,13 @@ fn main() {
     }
 
     // --demo shows the screenshot sample as it is: commands run, no ticks.
-    let mut host = EngineHost::new(if args.demo { mdnewz_core::engine::showcase_engine() } else { Engine::new(Settings::load(), false) });
-    host.log("Main", &format!("mdnewz server {VERSION} on {addr}"));
+    let mut host = EngineHost::new(if args.demo { mdnews_core::engine::showcase_engine() } else { Engine::new(Settings::load(), false) });
+    host.log("Main", &format!("mdnews server {VERSION} on {addr}"));
     host.start_with(TICK_INTERVAL, !args.demo);
     host.checkin();
     let handle = host.handle();
 
-    println!("mdnewz server {VERSION} listening on http://{addr} (config {})", app_base().display());
+    println!("mdnews server {VERSION} listening on http://{addr} (config {})", app_base().display());
 
     let web_dir = web_dir(args.web);
     match &web_dir {

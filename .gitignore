@@ -3,12 +3,12 @@
 /app/dist/
 
 # Runtime state and downloaded data (contains the local Usenet account)
-/app/mdnewz-settings.json
-/app/mdnewz-queue.json
-/app/mdnewz-history.json
-/app/mdnewz-stats.json
-/app/mdnewz-picker-folders.json
-/app/mdnewz-picker-folders.json.tmp
+/app/mdnews-settings.json
+/app/mdnews-queue.json
+/app/mdnews-history.json
+/app/mdnews-stats.json
+/app/mdnews-picker-folders.json
+/app/mdnews-picker-folders.json.tmp
 /app/download/
 /app/log/
 /app/nzb/

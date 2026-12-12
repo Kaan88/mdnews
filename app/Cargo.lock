@@ -1859,10 +1859,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
-name = "mdnewz"
+name = "mdnews"
 version = "1.0.8"
 dependencies = [
- "mdnewz-core",
+ "mdnews-core",
  "mdshared-app",
  "mdshared-text",
  "mdshared-ui",
@@ -1870,7 +1870,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mdnewz-core"
+name = "mdnews-core"
 version = "1.0.8"
 dependencies = [
  "chrono",
@@ -1883,11 +1883,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "mdnewz-server"
+name = "mdnews-server"
 version = "1.0.8"
 dependencies = [
  "ctrlc",
- "mdnewz-core",
+ "mdnews-core",
  "native-tls",
  "serde_json",
  "tiny_http",
@@ -1895,7 +1895,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mdnewz-web"
+name = "mdnews-web"
 version = "1.0.8"
 dependencies = [
  "eframe",
@@ -1910,13 +1910,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "mdnewz-win32"
+name = "mdnews-win32"
 version = "1.0.8"
 dependencies = [
  "chrono",
  "embed-resource",
- "mdnewz-core",
- "mdnewz-server",
+ "mdnews-core",
+ "mdnews-server",
  "native-tls",
  "png 0.17.16",
  "serde",

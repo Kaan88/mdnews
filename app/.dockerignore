@@ -7,7 +7,7 @@ nzb
 temp
 unrar
 docker
-mdnewz-*.json
+mdnews-*.json
 *.nqpart
 shots
 win32/shots

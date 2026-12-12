@@ -1,7 +1,7 @@
-//! mdnewz: the Usenet downloader's window, drawn with the MD shared toolkit.
+//! mdnews: the Usenet downloader's window, drawn with the MD shared toolkit.
 //!
-//! `mdnewz [--config DIR] [NZB ...]` opens the window on the engine.
-//! `mdnewz --screenshot PATH [--dark] [--tab queue|par2|log|rss] [--size WxH] [--scale S]`
+//! `mdnews [--config DIR] [NZB ...]` opens the window on the engine.
+//! `mdnews --screenshot PATH [--dark] [--tab queue|par2|log|rss] [--size WxH] [--scale S]`
 //! renders the window on the demo engine to a PNG without opening anything, for the
 //! screenshot checks.
 
@@ -13,10 +13,10 @@ mod ui;
 
 use std::time::Instant;
 
-use mdnewz_core::command::Command;
-use mdnewz_core::engine::{showcase_engine, Engine};
-use mdnewz_core::host::{EngineHost, TICK_INTERVAL};
-use mdnewz_core::model::{Settings, APP_NAME};
+use mdnews_core::command::Command;
+use mdnews_core::engine::{showcase_engine, Engine};
+use mdnews_core::host::{EngineHost, TICK_INTERVAL};
+use mdnews_core::model::{Settings, APP_NAME};
 use mdshared_ui::host::{self, Config};
 
 #[derive(Default)]
@@ -91,7 +91,7 @@ fn main() {
     let dark = a.dark.unwrap_or_else(mdshared_ui::platform::system_is_dark);
     let mut window = app::Window::new(handle, dark);
     window.ui.lower_shown = snap.settings.get("thread_list_visible").and_then(|v| v.as_bool()).unwrap_or(true);
-    let config = Config::new(APP_NAME).size(1280.0, 800.0).min_size(760.0, 480.0).app_id("mdnewz").dark(dark);
+    let config = Config::new(APP_NAME).size(1280.0, 800.0).min_size(760.0, 480.0).app_id("mdnews").dark(dark);
     if let Err(e) = host::run(config, window) {
         eprintln!("{APP_NAME}: {e}");
         std::process::exit(1);

@@ -8,10 +8,10 @@ Prepare the instrumented build:
 
 ```powershell
 $env:RUSTC_WRAPPER = ''
-cargo build --release --locked --offline --manifest-path app/Cargo.toml -p mdnewz-server
-cargo build --release --locked --offline --manifest-path app/Cargo.toml -p mdnewz-web --target wasm32-unknown-unknown --features ui-audit
+cargo build --release --locked --offline --manifest-path app/Cargo.toml -p mdnews-server
+cargo build --release --locked --offline --manifest-path app/Cargo.toml -p mdnews-web --target wasm32-unknown-unknown --features ui-audit
 New-Item -ItemType Directory -Force app/target/web-audit/save-fixed/pkg
-wasm-bindgen --target web --no-typescript --out-dir app/target/web-audit/save-fixed/pkg app/target/wasm32-unknown-unknown/release/mdnewz-web.wasm
+wasm-bindgen --target web --no-typescript --out-dir app/target/web-audit/save-fixed/pkg app/target/wasm32-unknown-unknown/release/mdnews-web.wasm
 Copy-Item app/web/index.html app/target/web-audit/save-fixed/index.html
 python app/web/qa/functionality.py
 python app/web/qa/admin.py

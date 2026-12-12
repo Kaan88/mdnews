@@ -65,7 +65,7 @@ fn hook_placeholders_become_quoted_variables() {
 #[cfg(target_os = "windows")]
 #[test]
 fn execute_hook_does_not_run_commands_from_the_nzb_name() {
-    let root = std::env::temp_dir().join(format!("mdnewz-execute-inject-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("mdnews-execute-inject-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let mut app = Engine::new(Settings::default(), true);
@@ -96,7 +96,7 @@ fn execute_hook_does_not_run_commands_from_the_nzb_name() {
 #[test]
 fn execute_hooks_use_per_collection_and_default_commands() {
     let root = std::env::temp_dir().join(format!(
-        "mdnewz-execute-{}-{}",
+        "mdnews-execute-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -156,7 +156,7 @@ fn execute_hooks_use_per_collection_and_default_commands() {
 #[test]
 fn unrar_password_prompt_retries_and_extracts() {
     let root = std::env::temp_dir().join(format!(
-        "mdnewz-unrar-prompt-{}-{}",
+        "mdnews-unrar-prompt-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -227,7 +227,7 @@ fn unrar_password_prompt_retries_and_extracts() {
 #[test]
 fn auto_imports_nzbs_from_the_watch_folder() {
     let root = std::env::temp_dir().join(format!(
-        "mdnewz-auto-import-{}-{}",
+        "mdnews-auto-import-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -256,7 +256,7 @@ fn auto_imports_nzbs_from_the_watch_folder() {
 #[test]
 fn par2_repair_then_unrar_chain_works() {
     let root = std::env::temp_dir().join(format!(
-        "mdnewz-chain-{}-{}",
+        "mdnews-chain-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -327,7 +327,7 @@ fn par2_repair_then_unrar_chain_works() {
 #[test]
 fn completed_collection_can_be_unpacked() {
     let root = std::env::temp_dir().join(format!(
-        "mdnewz-app-unrar-{}-{}",
+        "mdnews-app-unrar-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

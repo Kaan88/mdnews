@@ -1,9 +1,9 @@
 //! The text of every list in the window, from the engine's snapshot. Pure functions, so the
 //! cells are tested without a window.
 
-use mdnewz_core::model::{format_eta, format_queue_bytes, format_size_short, format_speed, ItemStatus};
-use mdnewz_core::snapshot::{FileRow, LogLine, Par2Row, QueueRow, RssRow, Snapshot};
-use mdnewz_core::model::ThreadRow;
+use mdnews_core::model::{format_eta, format_queue_bytes, format_size_short, format_speed, ItemStatus};
+use mdnews_core::snapshot::{FileRow, LogLine, Par2Row, QueueRow, RssRow, Snapshot};
+use mdnews_core::model::ThreadRow;
 
 /// The download queue's columns, in the order of `QUEUE_COLUMN_NAMES` (their ids).
 pub const QUEUE_COLUMNS: [(&str, f32, bool); 12] = [

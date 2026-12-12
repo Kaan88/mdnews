@@ -1,5 +1,5 @@
-; mdnewz per-user installer (Inno Setup 7). Built by build-installer.ps1:
-;   ISCC /DAppVersion=1.0.8 /DDistDir=<dist\mdnewz-1.0.8> /DOutputDir=<dist> mdnewz.iss
+; mdnews per-user installer (Inno Setup 7). Built by build-installer.ps1:
+;   ISCC /DAppVersion=1.0.8 /DDistDir=<dist\mdnews-1.0.8> /DOutputDir=<dist> mdnews.iss
 ;
 ; Copies from 1.0.2 to 1.0.5 update themselves by starting the setup with
 ; environment variables only (NQ_SILENT, NQ_INSTALL_DIR, NQ_NO_DESKTOP,
@@ -11,22 +11,22 @@
   #define AppVersion "1.0.8"
 #endif
 #ifndef DistDir
-  #define DistDir "..\dist\mdnewz-" + AppVersion
+  #define DistDir "..\dist\mdnews-" + AppVersion
 #endif
 #ifndef OutputDir
   #define OutputDir "..\dist"
 #endif
 ; installer-test.ps1 builds a variant with its own name and AppId, so the
-; test never touches a real mdnewz install, its shortcuts or its
+; test never touches a real mdnews install, its shortcuts or its
 ; uninstall entry. The defaults build the real installer.
 #ifndef AppName
-  #define AppName "mdnewz"
+  #define AppName "mdnews"
 #endif
 #ifndef AppGuid
   #define AppGuid "7A3E2C51-9B4D-4F0E-8C21-6D5B9E1A4F37"
 #endif
 #ifndef OutputName
-  #define OutputName "mdnewz-" + AppVersion + "-Setup"
+  #define OutputName "mdnews-" + AppVersion + "-Setup"
 #endif
 
 [Setup]
@@ -34,7 +34,7 @@ AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=mdnewz
+AppPublisher=mdnews
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -43,8 +43,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputName}
-SetupIconFile=..\assets\mdnewz.ico
-UninstallDisplayIcon={app}\mdnewz.exe
+SetupIconFile=..\assets\mdnews.ico
+UninstallDisplayIcon={app}\mdnews.exe
 UninstallDisplayName={#AppName} {#AppVersion}
 Compression=lzma2
 SolidCompression=yes
@@ -61,13 +61,13 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\mdnewz.exe"; WorkingDir: "{app}"
+Name: "{group}\{#AppName}"; Filename: "{app}\mdnews.exe"; WorkingDir: "{app}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\{#AppName}"; Filename: "{app}\mdnewz.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\mdnews.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\mdnewz.exe"; Description: "Start mdnewz"; Flags: nowait postinstall skipifsilent; Check: not EnvSilent
-Filename: "{app}\mdnewz.exe"; Flags: nowait; Check: RelaunchWanted
+Filename: "{app}\mdnews.exe"; Description: "Start mdnews"; Flags: nowait postinstall skipifsilent; Check: not EnvSilent
+Filename: "{app}\mdnews.exe"; Flags: nowait; Check: RelaunchWanted
 
 [Code]
 var

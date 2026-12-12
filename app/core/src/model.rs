@@ -2,11 +2,11 @@ use chrono::{DateTime, Datelike, Local, TimeZone, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-pub const APP_NAME: &str = "mdnewz";
+pub const APP_NAME: &str = "mdnews";
 pub const VERSION: &str = "1.0.8";
 /// GitHub `owner/name` used for the Home button and the update check.
-pub const HOME_REPO: &str = "Kaan88/mdnewz";
-pub const HOME_URL: &str = "https://github.com/Kaan88/mdnewz";
+pub const HOME_REPO: &str = "Kaan88/mdnews";
+pub const HOME_URL: &str = "https://github.com/Kaan88/mdnews";
 pub const BUILD_DATE: &str = "2026-11-20";
 pub const MAX_SPEED_KBPS: f64 = 55.0;
 pub const MAX_SPEED_MBPS: f64 = 0.44;
@@ -604,7 +604,7 @@ impl Settings {
                     s.download_dir = Settings::default().download_dir;
                     changed = true;
                 }
-                // The project was renamed from altbinz-copy to mdnewz. Saved
+                // The project was renamed from altbinz-copy to mdnews. Saved
                 // settings can still point at the old app/ directory, which
                 // makes downloads and unrar look in the wrong place.
                 let base = app_base();
@@ -685,7 +685,7 @@ impl Settings {
             .max(1)
     }
 }
-/// A data file beside the executable (or in `NQ_CONFIG`), named `mdnewz-<name>`.
+/// A data file beside the executable (or in `NQ_CONFIG`), named `mdnews-<name>`.
 ///
 /// The app was called NewsQueue before 2026-12-12 and kept the same files as
 /// `newsqueue-<name>`: when only the old file exists it is renamed once, so
@@ -695,7 +695,7 @@ pub fn data_file(name: &str) -> PathBuf {
 }
 
 pub fn data_file_in(base: &Path, name: &str) -> PathBuf {
-    let path = base.join(format!("mdnewz-{name}"));
+    let path = base.join(format!("mdnews-{name}"));
     if !path.exists() {
         let legacy = base.join(format!("newsqueue-{name}"));
         if legacy.exists() {
@@ -1455,16 +1455,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_newsqueue_data_file_is_renamed_to_its_mdnewz_name_once() {
-        let dir = std::env::temp_dir().join(format!("mdnewz-legacy-{}", std::process::id()));
+    fn a_newsqueue_data_file_is_renamed_to_its_mdnews_name_once() {
+        let dir = std::env::temp_dir().join(format!("mdnews-legacy-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("newsqueue-settings.json"), "{}").unwrap();
         let path = data_file_in(&dir, "settings.json");
-        assert_eq!(path, dir.join("mdnewz-settings.json"));
+        assert_eq!(path, dir.join("mdnews-settings.json"));
         assert!(path.exists());
         assert!(!dir.join("newsqueue-settings.json").exists());
-        // An mdnewz file wins over a newsqueue file written later.
+        // An mdnews file wins over a newsqueue file written later.
         std::fs::write(dir.join("newsqueue-settings.json"), "old").unwrap();
         std::fs::write(&path, "new").unwrap();
         data_file_in(&dir, "settings.json");
@@ -1529,7 +1529,7 @@ mod tests {
 
     #[test]
     fn parses_a_minimal_nzb() {
-        let dir = std::env::temp_dir().join("mdnewz-test");
+        let dir = std::env::temp_dir().join("mdnews-test");
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("sample.nzb");
         let xml = r#"<?xml version="1.0"?>
@@ -1564,7 +1564,7 @@ mod tests {
 
     #[test]
     fn reads_the_password_from_nzb_meta() {
-        let dir = std::env::temp_dir().join(format!("mdnewz-pw-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mdnews-pw-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("Release.nzb");
         let xml = format!(
@@ -1581,7 +1581,7 @@ mod tests {
 
     #[test]
     fn reads_the_password_from_the_file_name() {
-        let dir = std::env::temp_dir().join(format!("mdnewz-pwname-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mdnews-pwname-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("Some.Release{{pa ss}}.nzb");
         std::fs::write(&path, format!("<nzb>{ONE_FILE}</nzb>")).unwrap();

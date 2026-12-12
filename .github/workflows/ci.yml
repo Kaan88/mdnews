@@ -1,4 +1,4 @@
-# Builds and tests mdnewz on Windows and Linux on every push and pull request. The engine's
+# Builds and tests mdnews on Windows and Linux on every push and pull request. The engine's
 # PAR2 and unrar tests run the vendored Windows tools in app/tools, so Linux skips them.
 name: ci
 
@@ -37,18 +37,18 @@ jobs:
           workspaces: app
           key: windows
       - name: Build the toolkit window and the old Win32 window
-        run: cargo build --locked -p mdnewz -p mdnewz-win32
+        run: cargo build --locked -p mdnews -p mdnews-win32
       - name: Test the engine, the web server and the toolkit window
-        run: cargo test --locked -p mdnewz-core -p mdnewz-server -p mdnewz
+        run: cargo test --locked -p mdnews-core -p mdnews-server -p mdnews
       - name: Screenshots of the toolkit window
         shell: bash
         run: |
           mkdir -p shots
-          for tab in queue par2 log rss; do ./target/debug/mdnewz.exe --screenshot shots/$tab.png --tab $tab; done
-          ./target/debug/mdnewz.exe --screenshot shots/queue-dark.png --dark
-          ./target/debug/mdnewz.exe --screenshot shots/menu-queue.png --menu 1
-          ./target/debug/mdnewz.exe --screenshot shots/context.png --menu context
-          ./target/debug/mdnewz.exe --screenshot shots/delete.png --dialog delete
+          for tab in queue par2 log rss; do ./target/debug/mdnews.exe --screenshot shots/$tab.png --tab $tab; done
+          ./target/debug/mdnews.exe --screenshot shots/queue-dark.png --dark
+          ./target/debug/mdnews.exe --screenshot shots/menu-queue.png --menu 1
+          ./target/debug/mdnews.exe --screenshot shots/context.png --menu context
+          ./target/debug/mdnews.exe --screenshot shots/delete.png --dialog delete
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-screenshots
@@ -75,10 +75,10 @@ jobs:
         with:
           workspaces: app
           key: linux
-      - run: cargo build --locked -p mdnewz -p mdnewz-server
+      - run: cargo build --locked -p mdnews -p mdnews-server
       - name: Test (the PAR2 and unrar tests need the Windows tools)
         run: >
-          cargo test --locked -p mdnewz-core -p mdnewz-server -p mdnewz -- --exact
+          cargo test --locked -p mdnews-core -p mdnews-server -p mdnews -- --exact
           --skip command::tests::direct_unpack_extracts_while_downloading
           --skip par2::tests::a_file_missing_from_the_nzb_is_not_damage
           --skip par2::tests::damages_and_repairs_a_file

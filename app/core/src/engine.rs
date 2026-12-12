@@ -1755,7 +1755,7 @@ pub fn send_webhook(url: &str, title: &str, text: &str) -> Result<(), String> {
     let result = if url.contains("ntfy") {
         agent.post(url).set("Title", title).send_string(text)
     } else {
-        let body = serde_json::json!({ "title": title, "text": text, "app": "mdnewz" });
+        let body = serde_json::json!({ "title": title, "text": text, "app": "mdnews" });
         agent.post(url).set("Content-Type", "application/json").send_string(&body.to_string())
     };
     result.map(|_| ()).map_err(|e| e.to_string())
@@ -1878,8 +1878,8 @@ pub fn demo_monthly_transfer() -> [f64; 12] {
     ]
 }
 
-/// The sample engine of screenshots and `mdnewz-server --demo`: neutral
-/// C:/mdnewz paths, one job downloading, one paused part-way, demo
+/// The sample engine of screenshots and `mdnews-server --demo`: neutral
+/// C:/mdnews paths, one job downloading, one paused part-way, demo
 /// connections and speed history. Front ends show it without ticking it.
 pub fn showcase_engine() -> Engine {
     let mut settings = Settings::default();
@@ -1895,7 +1895,7 @@ pub fn showcase_engine() -> Engine {
     let base = app_base().to_string_lossy().to_string();
     let fix = |p: &mut String| {
         if p.starts_with(&base) {
-            *p = format!(r"C:\mdnewz{}", &p[base.len()..]);
+            *p = format!(r"C:\mdnews{}", &p[base.len()..]);
         }
     };
     for p in [&mut engine.settings.download_dir, &mut engine.settings.nzb_dir, &mut engine.settings.temp_dir, &mut engine.settings.unrar_dir] {

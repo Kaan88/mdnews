@@ -1,5 +1,5 @@
 # Golden UI screenshots under app/shots/golden/ from the native window
-# (PrintWindow, 100 % DPI, sample data, neutral C:\mdnewz paths).
+# (PrintWindow, 100 % DPI, sample data, neutral C:\mdnews paths).
 #
 #   .\screenshots.ps1          regenerate the goldens (reports how much each changed)
 #   .\screenshots.ps1 -Check   capture into shots\check\ and compare with the
@@ -49,7 +49,7 @@ function Shot([string]$name) {
         $previous = Join-Path $env:TEMP "nq-golden-prev-$name.png"
         Copy-Item $golden $previous -Force
     }
-    & .\target\debug\mdnewz-win32.exe --screenshot "$outDir\$name.png" | Out-Null
+    & .\target\debug\mdnews-win32.exe --screenshot "$outDir\$name.png" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "screenshot $name failed" }
     $against = if ($Check) { $golden } else { $previous }
     $diff = if ($against -and (Test-Path $against)) { [NqShotDiff]::Percent((Resolve-Path "$outDir\$name.png"), (Resolve-Path $against)) } else { $null }
@@ -59,7 +59,7 @@ function Shot([string]$name) {
 try {
     # cargo reports progress on stderr, which PowerShell 5.1 would treat as an error.
     $ErrorActionPreference = "Continue"
-    cargo build -p mdnewz-win32 2>&1 | Out-Null
+    cargo build -p mdnews-win32 2>&1 | Out-Null
     $ErrorActionPreference = "Stop"
     if ($LASTEXITCODE -ne 0) { throw 'build failed' }
     New-Item -ItemType Directory -Force $outDir | Out-Null

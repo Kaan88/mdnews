@@ -5,9 +5,9 @@ import time
 import urllib.error
 import urllib.request
 
-NAME = 'mdnewz-release-smoke'
+NAME = 'mdnews-release-smoke'
 KEY = 'isolated-container-release-test'
-IMAGE = 'mdnewz:1.0.8-web.1'
+IMAGE = 'mdnews:1.0.8-web.1'
 
 def docker(*args):
     return subprocess.check_output(['docker', *args], text=True).strip()
@@ -38,12 +38,12 @@ try:
     except urllib.error.HTTPError as error:
         assert error.code == 401
     with request('/', key=None) as response:
-        assert b'mdnewz' in response.read().lower()
-    with request('/pkg/mdnewz-web_bg.wasm', key=None) as response:
+        assert b'mdnews' in response.read().lower()
+    with request('/pkg/mdnews-web_bg.wasm', key=None) as response:
         wasm = response.read()
         assert wasm[:4] == b'\x00asm'
         assert b'__nqAudit' not in wasm and b'__nqState' not in wasm
-    settings = json.loads(docker('exec', NAME, 'cat', '/config/mdnewz-settings.json'))
+    settings = json.loads(docker('exec', NAME, 'cat', '/config/mdnews-settings.json'))
     assert settings['download_dir'] == '/downloads'
     assert settings['auto_import_folder'] == '/watch'
     docker('stop', '-t', '15', NAME)
@@ -58,7 +58,7 @@ try:
             time.sleep(1)
     else:
         raise AssertionError('Restart did not recover')
-    assert json.loads(docker('exec', NAME, 'cat', '/config/mdnewz-settings.json'))['download_dir'] == '/downloads'
+    assert json.loads(docker('exec', NAME, 'cat', '/config/mdnews-settings.json'))['download_dir'] == '/downloads'
     print('PASS: health, non-root user, tools, authentication, production WASM, folders, shutdown and restart')
 finally:
     subprocess.run(['docker', 'logs', NAME], check=False)

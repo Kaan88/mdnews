@@ -1,6 +1,6 @@
 # Native picker smoke test
 
-Use this alongside `cargo test --locked --offline -p mdnewz-win32 pick::tests`.
+Use this alongside `cargo test --locked --offline -p mdnews-win32 pick::tests`.
 The automated tests activate the real COM factories without showing windows.
 This manual smoke exercises the actual window commands, native pickers and
 engine delivery; it does not replace the picker with a mock.
@@ -11,12 +11,12 @@ Preparation and artifact verification do not launch or control any window.
 
 ## Prepare (from app)
 
-Build the candidate. If an existing `target/debug/mdnewz.exe` is in use,
+Build the candidate. If an existing `target/debug/mdnews.exe` is in use,
 build a distinct executable without terminating that process:
 
 ```powershell
 $env:RUSTC_WRAPPER = '' # process-local only, if the configured wrapper is blocked
-cargo rustc --locked --offline -p mdnewz-win32 --bin mdnewz-win32 -- -o target/picker-smoke-build.exe
+cargo rustc --locked --offline -p mdnews-win32 --bin mdnews-win32 -- -o target/picker-smoke-build.exe
 .\picker-smoke.ps1 -Exe .\target\picker-smoke-build.exe
 ```
 
@@ -29,7 +29,7 @@ It refuses to overwrite an existing folder and launches nothing.
 
 Launch the prepared executable directly with `--config <prepared-folder>`.
 Check its full executable path; do not use a launcher that resolves only the
-`mdnewz.exe` basename. Never operate the installed application by accident.
+`mdnews.exe` basename. Never operate the installed application by accident.
 
 1. Toolbar NZB: import `toolbar.nzb`; observe the Queued collection and file.
 2. Ctrl+O: cancel; observe the same single collection and no error dialog.

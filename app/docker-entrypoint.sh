@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs mdnewz-server as PUID:PGID (default 1000:1000) with the TZ time
+# Runs mdnews-server as PUID:PGID (default 1000:1000) with the TZ time
 # zone, and gives a first start the container's folders as defaults.
 set -e
 PUID="${PUID:-1000}"
@@ -11,11 +11,11 @@ fi
 mkdir -p /config /downloads /incomplete /watch
 # Settings from before the rename (newsqueue-settings.json) are renamed by the
 # server itself on start; only a config folder with neither gets defaults.
-if [ -f /config/newsqueue-settings.json ] && [ ! -f /config/mdnewz-settings.json ]; then
-    mv /config/newsqueue-settings.json /config/mdnewz-settings.json
+if [ -f /config/newsqueue-settings.json ] && [ ! -f /config/mdnews-settings.json ]; then
+    mv /config/newsqueue-settings.json /config/mdnews-settings.json
 fi
-if [ ! -f /config/mdnewz-settings.json ]; then
-    cat > /config/mdnewz-settings.json <<JSON
+if [ ! -f /config/mdnews-settings.json ]; then
+    cat > /config/mdnews-settings.json <<JSON
 {
   "download_dir": "/downloads",
   "temp_dir": "/incomplete",
@@ -26,7 +26,7 @@ if [ ! -f /config/mdnewz-settings.json ]; then
 JSON
 fi
 if [ "$(id -u)" = "0" ]; then
-    chown "$PUID:$PGID" /config /downloads /incomplete /watch /config/mdnewz-settings.json
+    chown "$PUID:$PGID" /config /downloads /incomplete /watch /config/mdnews-settings.json
     exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups -- "$@"
 fi
 exec "$@"

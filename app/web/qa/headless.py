@@ -11,7 +11,7 @@ RUN=os.environ.get('NQ_AUDIT_RUN','matrix')
 
 def start_server(port,web,key=None):
     log=open(OUT/f'server-{port}.log','w')
-    p=subprocess.Popen([str(ROOT/'app/target/release/mdnewz-server.exe'),'--bind',f'127.0.0.1:{port}','--config',str(OUT/f'config-{port}'),'--web',str(web),'--demo']+(['--api-key',key] if key else []),stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW)
+    p=subprocess.Popen([str(ROOT/'app/target/release/mdnews-server.exe'),'--bind',f'127.0.0.1:{port}','--config',str(OUT/f'config-{port}'),'--web',str(web),'--demo']+(['--api-key',key] if key else []),stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW)
     for _ in range(80):
         try:
             with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/state',headers={'X-Api-Key':key} if key else {})) as r: snap=json.load(r)
@@ -68,7 +68,7 @@ def matrix(browser,snap):
             hit(page,tabs[0]);hit(page,'job:2')
             for top in ['File','Queue','View','Tools','Help']:
                 hit(page,top,0);capture(page,folder,'menu-'+top);close(page)
-            for top,choice,label in [('File','Add NZB files...','add'),('Queue','Rename...','rename'),('Queue','Archive password...','password'),('Queue','Speed limit...','speed'),('Queue','Pause for...','pause'),('Queue','Delete','delete'),('Help','About mdnewz','about')]:
+            for top,choice,label in [('File','Add NZB files...','add'),('Queue','Rename...','rename'),('Queue','Archive password...','password'),('Queue','Speed limit...','speed'),('Queue','Pause for...','pause'),('Queue','Delete','delete'),('Help','About mdnews','about')]:
                 menu(page,top,choice);capture(page,folder,'dialog-'+label);close(page)
             menu(page,'View','Statistics...')
             for i,label in enumerate(['Daily transfer','Monthly transfer','Totals']):

@@ -8,7 +8,7 @@ releases) gets security fixes.
 ## Reporting a vulnerability
 
 Please report security problems privately through
-[GitHub's private vulnerability reporting](https://github.com/Kaan88/mdnewz/security/advisories/new),
+[GitHub's private vulnerability reporting](https://github.com/Kaan88/mdnews/security/advisories/new),
 not in a public issue.
 
 Include the version or commit, what an attacker can do, and steps to

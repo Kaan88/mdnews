@@ -4,9 +4,9 @@
 
 use std::time::Instant;
 
-use mdnewz_core::command::{Command, MoveDir};
-use mdnewz_core::model::{APP_NAME, VERSION};
-use mdnewz_core::snapshot::{QueueRow, Snapshot};
+use mdnews_core::command::{Command, MoveDir};
+use mdnews_core::model::{APP_NAME, VERSION};
+use mdnews_core::snapshot::{QueueRow, Snapshot};
 use mdshared_ui::chrome::{self, WinButton};
 use mdshared_ui::controls::button::{self, Kind, Look};
 use mdshared_ui::controls::display::{self, StatusBadge, StatusTone};
@@ -652,7 +652,7 @@ impl Ui {
     pub fn queue_menu(&self, x: f32, y: f32) -> Cascade<Cmd> {
         let sel = self.selected();
         let one = sel.len() == 1;
-        let paused = sel.iter().all(|c| c.status == Some(mdnewz_core::model::ItemStatus::Paused));
+        let paused = sel.iter().all(|c| c.status == Some(mdnews_core::model::ItemStatus::Paused));
         let unrar = sel.first().is_some_and(|c| c.unrar);
         let it = |c: Cmd, l: &str| Item::new(c, l);
         let nodes = vec![
@@ -764,7 +764,7 @@ impl Ui {
             Cmd::Eta => {
                 let c = first?;
                 let eta = if self.snap.speed_bps > 0.0 {
-                    mdnewz_core::model::format_eta(c.remaining_bytes / self.snap.speed_bps)
+                    mdnews_core::model::format_eta(c.remaining_bytes / self.snap.speed_bps)
                 } else {
                     "Unknown".into()
                 };
@@ -1270,8 +1270,8 @@ fn ellipsize(s: &str, n: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdnewz_core::engine::showcase_engine;
-    use mdnewz_core::host::EngineHost;
+    use mdnews_core::engine::showcase_engine;
+    use mdnews_core::host::EngineHost;
     use mdshared_text::bitmap::Bitmap;
     use mdshared_ui::gfx::Gfx;
     use mdshared_ui::theme::{DARK, LIGHT};

@@ -4,9 +4,9 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use mdnewz_core::command::Command;
-use mdnewz_core::model::HOME_URL;
-use mdnewz_core::snapshot::EngineHandle;
+use mdnews_core::command::Command;
+use mdnews_core::model::HOME_URL;
+use mdnews_core::snapshot::EngineHandle;
 use mdshared_ui::chrome::WinButton;
 use mdshared_ui::gfx::{Painter, Rect};
 use mdshared_ui::host::{App, Button, Cx, Event, KeyPress};
@@ -258,7 +258,7 @@ impl Window {
                     if button == Button::Right {
                         self.ui.menu = Some(self.ui.queue_menu(x, y));
                     } else if clicks >= 2 {
-                        let paused = self.ui.current().is_some_and(|c| c.status == Some(mdnewz_core::model::ItemStatus::Paused));
+                        let paused = self.ui.current().is_some_and(|c| c.status == Some(mdnews_core::model::ItemStatus::Paused));
                         self.run(cx, if paused { Cmd::Resume } else { Cmd::Hold });
                     }
                 }
@@ -339,7 +339,7 @@ impl Window {
                 None
             }
             (KeyName::Enter, false, false, false) if self.ui.tab == Tab::Queue => {
-                let paused = self.ui.current().is_some_and(|c| c.status == Some(mdnewz_core::model::ItemStatus::Paused));
+                let paused = self.ui.current().is_some_and(|c| c.status == Some(mdnews_core::model::ItemStatus::Paused));
                 Some(if paused { Cmd::Resume } else { Cmd::Hold })
             }
             _ => None,

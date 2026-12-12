@@ -528,7 +528,7 @@ impl WebApp {
                     }
                 }
                 _ => {
-                    if skin::menu_item(ui, "About mdnewz", "", true) {
+                    if skin::menu_item(ui, "About mdnews", "", true) {
                         self.dialog = Some(Dialog::About);
                         close = true;
                     }
@@ -1454,15 +1454,15 @@ impl WebApp {
                 Dialog::Stats(page)
             }
             Dialog::About => {
-                let (_, close) = skin::dialog(ctx, "about", "About mdnewz", 380.0, |ui| {
+                let (_, close) = skin::dialog(ctx, "about", "About mdnews", 380.0, |ui| {
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(48.0, 48.0), Sense::hover());
                         theme::paint_icon(ui.painter(), r, Icon::Nzb, true);
                         ui.vertical(|ui| {
-                            ui.label(egui::RichText::new("mdnewz").font(theme::bold(14.0)).color(TEXT()));
+                            ui.label(egui::RichText::new("mdnews").font(theme::bold(14.0)).color(TEXT()));
                             skin::label(ui, &format!("Web access, version {}", env!("CARGO_PKG_VERSION")));
                             ui.add_space(4.0);
-                            skin::note(ui, "A Usenet download queue. This page runs in your browser and talks to the mdnewz on the server.");
+                            skin::note(ui, "A Usenet download queue. This page runs in your browser and talks to the mdnews on the server.");
                         });
                     });
                     skin::dialog_buttons(ui, |ui| {
@@ -1507,11 +1507,11 @@ impl WebApp {
 
     fn login(&mut self, ctx: &egui::Context) {
         let mut sign_in = false;
-        let _ = skin::dialog(ctx, "login", "Log On to mdnewz", 380.0, |ui| {
+        let _ = skin::dialog(ctx, "login", "Log On to mdnews", 380.0, |ui| {
             let (banner, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
             skin::gradient(ui.painter(), banner, theme::CAPTION_A(), theme::CAPTION_B());
             theme::paint_icon(ui.painter(), Rect::from_min_size(banner.min + vec2(10.0, 10.0), vec2(32.0, 32.0)), Icon::Nzb, true);
-            ui.painter().text(pos2(banner.left() + 52.0, banner.center().y - 7.0), Align2::LEFT_CENTER, "mdnewz", theme::bold(16.0), Color32::WHITE);
+            ui.painter().text(pos2(banner.left() + 52.0, banner.center().y - 7.0), Align2::LEFT_CENTER, "mdnews", theme::bold(16.0), Color32::WHITE);
             ui.painter().text(pos2(banner.left() + 52.0, banner.center().y + 11.0), Align2::LEFT_CENTER, "Web access", theme::font(BODY), Color32::WHITE);
             ui.add_space(6.0);
             skin::label(ui, "This server needs its password (API key).");

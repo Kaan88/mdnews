@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn history_entries_can_be_retried() {
-        let dir = std::env::temp_dir().join(format!("mdnewz-retry-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mdnews-retry-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let nzb = dir.join("again.nzb");
         std::fs::write(
@@ -490,7 +490,7 @@ mod tests {
         if !crate::unrar::unrar_available() {
             return;
         }
-        let root = std::env::temp_dir().join(format!("mdnewz-direct-engine-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnews-direct-engine-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let fixtures = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/fixtures/multi"));
@@ -563,7 +563,7 @@ mod tests {
     #[test]
     fn a_download_par2_cannot_save_is_stopped() {
         use crate::download::tests::{local_server, mock_server_counted, yenc_part};
-        let root = std::env::temp_dir().join(format!("mdnewz-hopeless-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnews-hopeless-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         // Only the first of five a.rar articles exists; the set has one

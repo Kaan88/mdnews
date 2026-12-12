@@ -2,8 +2,8 @@
 //! before any window is created; debug builds print to the console.
 
 use crate::update;
-use mdnewz_core::model::*;
-use mdnewz_core::{download, par2, rss, unrar};
+use mdnews_core::model::*;
+use mdnews_core::{download, par2, rss, unrar};
 use std::path::{Path, PathBuf};
 
 /// Runs a diagnostic named in `args`; `None` when there is none.

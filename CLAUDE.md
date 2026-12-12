@@ -1,13 +1,13 @@
 # CLAUDE.md
 
-This file is the orientation guide for AI agents working on mdnewz. Read it
+This file is the orientation guide for AI agents working on mdnews. Read it
 before changing code. `AGENTS.md` contains the short day-to-day command list;
 `ROADMAP.md` contains the current status and blockers; `app/MECHANICS.md` and
 `app/mechanics.json` contain measured AltBinz behaviour.
 
 ## 1. What this software is
 
-mdnewz is a private-use Usenet downloader with a shared Rust engine, native
+mdnews is a private-use Usenet downloader with a shared Rust engine, native
 Win32 desktop, Rust server/Docker deployment and egui/WASM web UI. It began as
 a from-scratch AltBinz 0.48.4 clone, not a source-code or artwork copy.
 **AltBinz parity is no longer a requirement.** Measurements remain reference
@@ -39,11 +39,11 @@ build-output file names and carry no label.
 ## 2. Repository layout
 
 Everything that is part of the application lives in `app/`. It is a Cargo
-workspace: `app/` is the desktop package (`mdnewz`, native Win32), `app/core`
-is `mdnewz-core` (engine, no UI/Win32; modules `model`, `container`,
-`download`, `unrar`, `par2`, `rss`), `app/server` is `mdnewz-server` (JSON
+workspace: `app/` is the desktop package (`mdnews`, native Win32), `app/core`
+is `mdnews-core` (engine, no UI/Win32; modules `model`, `container`,
+`download`, `unrar`, `par2`, `rss`), `app/server` is `mdnews-server` (JSON
 API: a library used by the desktop's Web access plus the headless binary) and
-`app/web` is `mdnewz-web` (egui web UI, `wasm32-unknown-unknown`, built by
+`app/web` is `mdnews-web` (egui web UI, `wasm32-unknown-unknown`, built by
 `web/build-web.ps1` into `web/dist`). Plain `cargo test` in `app/` runs the
 first three (`default-members`). `NQ_CONFIG` overrides `app_base()`; always pass
 `--config` to a dev server, or it shares the desktop's `app/` files.
@@ -61,7 +61,7 @@ first three (`default-members`). `NQ_CONFIG` overrides `app_base()`; always pass
 | `app/core/src/engine.rs` | `Engine`: queue, settings, history, stats, logs, speed/scheduler timers, download/PAR2/unrar/RSS workers, auto-import, execute hooks, `Engine::tick`; reports to the UI through `Event`s (`take_events`) |
 | `app/core/src/command.rs` | `Command` enum + `Engine::apply`: id-addressed queue edits for every front end |
 | `app/core/src/snapshot.rs` | `Snapshot` (secret-free queue/speed/log view) and `EngineHandle` (send `Command`, read snapshot) for other front ends |
-| `app/server/` | `mdnewz-server`: headless engine + JSON API (`tiny_http`), GUI_PLAN Phase 1 slice; `--config`/`NQ_CONFIG`, `--api-key`/`NQ_API_KEY` |
+| `app/server/` | `mdnews-server`: headless engine + JSON API (`tiny_http`), GUI_PLAN Phase 1 slice; `--config`/`NQ_CONFIG`, `--api-key`/`NQ_API_KEY` |
 | `app/core/src/host.rs` | `EngineHost`: engine timer thread; the UI `checkout()`s it per frame and `checkin()`s after |
 | `app/core/src/model.rs` | Persisted types (`Settings`, `Collection`, `Server`, `QueueFile`, `Segment`), measured constants, formatters, NZB parser, sample data |
 | `app/src/dialogs.rs` | Stats (charts + history), columns, pause-for, speed limit, shutdown, version/update, about, notes, rename, execute, unrar password, RSS feeds; `demo()` for screenshots |
@@ -77,9 +77,9 @@ first three (`default-members`). `NQ_CONFIG` overrides `app_base()`; always pass
 | `app/tools/` | Vendored `UnRAR.exe`, `par2.exe`, licenses; do not delete |
 | `app/tests/fixtures/` | `tiny.rar`, `single.rar`, `encrypted.rar` fixtures |
 | `app/shots/` | Current screenshot and golden tab/dialog screenshots |
-| `app/installer/` | `mdnewz.iss`, the Inno Setup 7 script |
+| `app/installer/` | `mdnews.iss`, the Inno Setup 7 script |
 | `app/package.ps1` | Builds the portable release folder/zip |
-| `app/build-installer.ps1` | Builds `mdnewz-<version>-Setup.exe` with Inno Setup 7 (`ISCC.exe`, or `NQ_ISCC`) |
+| `app/build-installer.ps1` | Builds `mdnews-<version>-Setup.exe` with Inno Setup 7 (`ISCC.exe`, or `NQ_ISCC`) |
 | `app/installer-test.ps1` | End-to-end install/uninstall test |
 | `app/tray-verify.ps1` | Scripted tray/hide/taskbar/tooltip/balloon check (temp `NQ_CONFIG`) |
 | `app/shutdown-verify.ps1` | Scripted shutdown-countdown check while hidden in the tray |
@@ -95,11 +95,11 @@ Harness files such as `craft.json`, `feed.json`, `build-activity.log` and
 
 Normal runs persist to `app/`:
 
-- `mdnewz-settings.json`
-- `mdnewz-queue.json`
-- `mdnewz-history.json`
-- `mdnewz-stats.json`
-- `mdnewz-picker-folders.json` (last successful open folder per picker)
+- `mdnews-settings.json`
+- `mdnews-queue.json`
+- `mdnews-history.json`
+- `mdnews-stats.json`
+- `mdnews-picker-folders.json` (last successful open folder per picker)
 - `log/`
 - `download/`, `nzb/`, `temp/`, `unrar/`
 
@@ -120,7 +120,7 @@ directory. This is why the installed app keeps its settings beside the exe.
 
 ### Application loop
 
-The engine lives in `mdnewz-core` (`engine.rs`) and runs on its own thread
+The engine lives in `mdnews-core` (`engine.rs`) and runs on its own thread
 (`EngineHost::start`), so it keeps ticking whatever the window does. The
 desktop UI reads the secret-free `Snapshot` through its `EngineHandle` and
 sends `Command`s (`send_cmd`); `with_engine(|e| ...)` checks the engine out
@@ -190,7 +190,7 @@ The engine runs on its own thread, so the window can be hidden normally:
 minimize-to-tray and close-to-tray call `ShowWindow(SW_HIDE)` (which also drops
 the taskbar button) and the tray restores with `SW_SHOW`/`SW_RESTORE`. The tray
 thread owns the icon and message loop and finds the main window by its exact
-title (`mdnewz 1.0.8`). It uses:
+title (`mdnews 1.0.8`). It uses:
 - `Shell_NotifyIconW` for the icon, tooltip and balloons.
 - `WM_TIMER` for the speed tooltip.
 - A shared exit flag for tray Exit (the main window then closes normally).
@@ -202,7 +202,7 @@ diagnostic/test hooks used by `tray-verify.ps1`. They have no effect when unset.
 ### Web access
 
 Setup -> Miscellaneous #3 (`web_access`, `web_access_bind`, `web_access_key`,
-all private settings) starts `mdnewz_server::spawn` inside the desktop app
+all private settings) starts `mdnews_server::spawn` inside the desktop app
 on the same `EngineHandle`, serving the JSON API and the egui web UI (`web`
 beside the exe, packaged from `web/dist` when it has been built). A
 non-loopback address needs a password. Turning it off takes effect after a
@@ -297,7 +297,7 @@ user preference in `AGENTS.md`. Run interactive checks only when explicitly
 requested. `app/PICKER_SMOKE.md` records the completed picker interaction run.
 
 - Historical verification (2026-11-18): 113 unit/integration tests passed (78 in core, 23 in desktop, 12 in server);
-  `cargo test -p mdnewz-web` runs the web UI's egui test natively (1).
+  `cargo test -p mdnews-web` runs the web UI's egui test natively (1).
 - `SETTINGS_CHECKLIST.md` lists every `Settings` field, its Setup page and
   the code that reads it; regenerate/extend it when adding a setting.
 - `download.rs` has a mock NNTP server used for success, missing-article,
@@ -317,11 +317,11 @@ requested. `app/PICKER_SMOKE.md` records the completed picker interaction run.
 - `download-while-tray-verify.ps1` runs a local mock NNTP server and verifies a
   download completes while the window is hidden in the tray.
 - These three run in a temporary `NQ_CONFIG` folder and never touch `app/*.json`.
-- `installer-test.ps1` compiles a test variant of `mdnewz.iss` (name
-  `mdnewz Install Test`, its own AppId), installs it into a temp folder
+- `installer-test.ps1` compiles a test variant of `mdnews.iss` (name
+  `mdnews Install Test`, its own AppId), installs it into a temp folder
   over a simulated IExpress install, checks files, registry, shortcuts,
   NQ_WAIT_PID/NQ_RELAUNCH and installed-exe launch, then uninstalls. It never
-  touches a real mdnewz install, its shortcuts or uninstall entry.
+  touches a real mdnews install, its shortcuts or uninstall entry.
 - `screenshots.ps1` regenerates `shots/golden/` from the native window (queue,
   PAR2/Log/RSS tabs, every dialog, three Setup pages) and reports how much
   each image changed; `screenshots.ps1 -Check` captures into `shots/check/`
@@ -333,7 +333,7 @@ requested. `app/PICKER_SMOKE.md` records the completed picker interaction run.
 
 ## 8. Versioning, packaging and releases
 
-mdnewz uses independent versions. Current version is **1.0.8** (1.0.2 was the first release that can self-update).
+mdnews uses independent versions. Current version is **1.0.8** (1.0.2 was the first release that can self-update).
 `v1.0.0` was rebuilt in place once (yEnc decode fix) and then superseded by
 `v1.0.1`, which adds content-based naming for obfuscated posts. There is no
 `Version?` and a timer (`check_version_minutes`, 0 = never) check GitHub
@@ -354,13 +354,13 @@ Installer:
 .\installer-test.ps1
 ```
 
-The Inno Setup 7 installer (`installer/mdnewz.iss`, since 2026-11-18;
+The Inno Setup 7 installer (`installer/mdnews.iss`, since 2026-11-18;
 1.0.0-1.0.5 used IExpress) is per-user (`PrivilegesRequired=lowest`):
 
-- installs to `%LOCALAPPDATA%\Programs\mdnewz`
+- installs to `%LOCALAPPDATA%\Programs\mdnews`
 - Start Menu shortcuts, optional Desktop shortcut (task `desktopicon`)
 - writes `HKCU\...\Uninstall\{7A3E2C51-9B4D-4F0E-8C21-6D5B9E1A4F37}_is1`
-  and removes the old IExpress `...\Uninstall\mdnewz` entry,
+  and removes the old IExpress `...\Uninstall\mdnews` entry,
   `uninstall.ps1` and its Start Menu uninstall shortcut
 - `unins000.exe` removes only installed files: settings, queue, history,
   logs and downloads beside the exe stay
@@ -369,7 +369,7 @@ The Inno Setup 7 installer (`installer/mdnewz.iss`, since 2026-11-18;
   `NQ_SILENT`/`NQ_INSTALL_DIR`/`NQ_NO_DESKTOP`/`NQ_WAIT_PID`/`NQ_RELAUNCH`
   only, and the `[Code]` section clicks through the wizard for them (a
   running Inno setup cannot start its own exe: access denied)
-- `mdnewz.iss` takes optional `/DAppName`, `/DAppGuid` and
+- `mdnews.iss` takes optional `/DAppName`, `/DAppGuid` and
   `/DOutputName`; the defaults build the real installer, `installer-test.ps1`
   uses them for its test variant
 - the env-var run cannot skip the Ready page; `CurPageChanged` posts a
@@ -383,8 +383,8 @@ user agents, scripts, installer, README, ROADMAP, AGENTS), rebuild the portable
 zip and installer, run `installer-test.ps1`, and attach the setup, checksum and
 zip to the GitHub release. Never include settings, API keys or downloaded NZBs.
 
-Upload the built files exactly as named on disk (`mdnewz-<version>.zip`,
-`mdnewz-<version>-Setup.exe`, `mdnewz-<version>-Setup.exe.sha256`) with no
+Upload the built files exactly as named on disk (`mdnews-<version>.zip`,
+`mdnews-<version>-Setup.exe`, `mdnews-<version>-Setup.exe.sha256`) with no
 `#label` on the asset. Do not rename artifacts on upload.
 
 ## 9. Visual/UI conventions
@@ -465,7 +465,7 @@ OS-managed frames/captions/menus and visual styles. It does not install the old
 - `update_menu` (WM_INITMENUPOPUP) once called `current_tab()` inside
   `ui()`, so 1.0.6 crashed whenever a menu opened. A function that calls
   `ui()` must never run inside another `ui()` closure.
-- `app/mdnewz-settings.json` and other runtime JSON files are local-only.
+- `app/mdnews-settings.json` and other runtime JSON files are local-only.
 - Self-update never runs from dev builds under `target\`; they only show a notice.
   `NQ_UPDATE_REPO=owner/name` overrides the repo for testing.
 - The original binaries/evidence are read-only. Use Ghidra/DFM evidence rather

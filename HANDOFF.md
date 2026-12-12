@@ -1,12 +1,12 @@
-# mdnewz handoff
+# mdnews handoff
 
 ## Takeover — 2026-11-20
 
 - The working checkout is `C:\Users\kaank\Desktop\news`. The path in the
-  Claude session (`Desktop\mdnewz`) no longer exists. The fresh clone had
+  Claude session (`Desktop\mdnews`) no longer exists. The fresh clone had
   one clean worktree, with `main`, `origin/main`, and `v1.0.7` all at `6575968`.
-  Follow-up work is on the local `codex/mdnewz-takeover` branch.
-- Claude's last mdnewz implementation session finished the v1.0.7 release.
+  Follow-up work is on the local `codex/mdnews-takeover` branch.
+- Claude's last mdnews implementation session finished the v1.0.7 release.
   The newer session in the same Claude project discussed a separate repo. The
   design and release notes below are historical. Use `ROADMAP.md` and the
   completed status lines in `GUI_PLAN.md` for the current plan.
@@ -14,7 +14,7 @@
   length of that article. A malformed or mismatched size follows the existing
   failover path. Posts that omit the size retain their previous behavior.
 - Verified on Windows from `app/`: `cargo test --locked --offline -p
-  mdnewz-core download::tests` passed all 23 focused tests, and `cargo
+  mdnews-core download::tests` passed all 23 focused tests, and `cargo
   test --locked --offline --workspace` passed all 116 tests (23 desktop,
   80 core, 12 server, 1 web). `cargo run --locked --offline -- --screenshot
   shots/check/takeover-now.png` produced a 1301×920 sample capture at 96 DPI.
@@ -58,14 +58,14 @@ Commits after v1.0.5 on `main` (now in v1.0.6):
   `/api/history/N/retry`, `/api/nzb/url`, `/api/login` cookie, Ctrl+C /
   SIGTERM saves everything (verified with CTRL_BREAK). `Dockerfile`,
   `compose.yaml`, `.dockerignore` in `app/` — image never built here.
-- Inno Setup 7 installer (`app/installer/mdnewz.iss`); `installer-test.ps1`
+- Inno Setup 7 installer (`app/installer/mdnews.iss`); `installer-test.ps1`
   passed (update over a simulated IExpress install started the old env-var
   way, flag re-install, installed exe, uninstall). A running Inno setup gets
   "access denied" on its own exe, so the env-var path clicks through the
   wizard instead of relaunching itself.
 - `SETTINGS_CHECKLIST.md`: all 86 settings have a control and a reader.
 
-The user has a real IExpress install in `%LOCALAPPDATA%\Programs\mdnewz`
+The user has a real IExpress install in `%LOCALAPPDATA%\Programs\mdnews`
 (running). `installer-test.ps1` and `download-while-tray-verify.ps1` refuse
 to run next to it; for the installer test its Start Menu/Desktop shortcuts
 were moved aside and restored.
@@ -74,13 +74,13 @@ Tests: 109 (67 core, 33 desktop, 9 server).
 
 ---
 
-State of mdnewz at the end of this session, for whoever picks it up next.
+State of mdnews at the end of this session, for whoever picks it up next.
 Read `CLAUDE.md` first; `ROADMAP.md` and `GUI_PLAN.md` hold the plans.
 
 ## Released
 
 **v1.0.5** is on GitHub (zip, setup, `.sha256`):
-https://github.com/Kaan88/mdnewz/releases/tag/v1.0.5
+https://github.com/Kaan88/mdnews/releases/tag/v1.0.5
 
 - Instrument skin (light/dark/system, egui 0.37), merged from the
   `skin-instrument` branch.
@@ -113,10 +113,10 @@ https://github.com/Kaan88/mdnewz/releases/tag/v1.0.5
 
 ## Web server (GUI_PLAN Phase 1) — first slice
 
-`app/server` = `mdnewz-server` (workspace member, `tiny_http`, no async).
+`app/server` = `mdnews-server` (workspace member, `tiny_http`, no async).
 
 ```
-mdnewz-server [--bind 127.0.0.1:8480] [--config DIR] [--api-key KEY]
+mdnews-server [--bind 127.0.0.1:8480] [--config DIR] [--api-key KEY]
 ```
 
 - `GET /api/health` (open), `GET /api/state` (snapshot JSON),
@@ -159,14 +159,14 @@ not driven by a test. Next: tray (`SW_HIDE`), setup dialog, file rows.
 Inno Setup 7 is installed at `C:\Program Files\Inno Setup 7` (`ISCC.exe`).
 Plan is in `ROADMAP.md` → "Installer: Inno Setup 7". Key risks: Inno's
 uninstall key is `<AppId>_is1` (the first Inno install must remove the old
-IExpress `mdnewz` entry and shortcuts), and self-update from 1.0.2+ must
+IExpress `mdnews` entry and shortcuts), and self-update from 1.0.2+ must
 keep working (`/VERYSILENT`, wait-for-PID, relaunch).
 
 ## Gotchas learned this session
 
 - PowerShell 5.1: don't add `2>&1` to cargo/native commands; stderr lines
   become errors and stop `$ErrorActionPreference='Stop'` scripts.
-- `installer-test.ps1` refuses to run while a real mdnewz install is
+- `installer-test.ps1` refuses to run while a real mdnews install is
   registered; the user uninstalled theirs for the 1.0.5 run (reinstall needed).
 - Through `Deref` to `EngineHost`, two `app.engine.x` borrows in one
   expression no longer split; read the value into a local first.

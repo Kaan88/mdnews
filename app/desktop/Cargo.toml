@@ -1,9 +1,9 @@
 [package]
-name = "mdnewz"
+name = "mdnews"
 version = "1.0.8"
 edition = "2024"
 rust-version = "1.99"
-description = "mdnewz: the Usenet downloader's desktop window on the MD shared toolkit"
+description = "mdnews: the Usenet downloader's desktop window on the MD shared toolkit"
 
 [features]
 default = ["a11y"]
@@ -11,7 +11,7 @@ default = ["a11y"]
 a11y = ["mdshared-ui/a11y"]
 
 [dependencies]
-mdnewz-core = { path = "../core" }
+mdnews-core = { path = "../core" }
 serde_json = "1"
 # The MD shared toolkit, every crate at one commit of its main branch.
 mdshared-ui = { git = "https://github.com/Kaan88/markdown-shared-rs", rev = "bde29761f611af992ad128a39482e96253ab8e9d", features = ["host", "notify"] }

@@ -14,7 +14,7 @@ if ($Mode -eq 'Prepare') {
     if (Test-Path -LiteralPath $Directory) { throw 'Prepare requires a new directory; existing state is never overwritten.' }
     New-Item -ItemType Directory -Path $Directory | Out-Null
     $Directory = (Resolve-Path -LiteralPath $Directory).Path
-    Copy-Item -LiteralPath $sourceExe -Destination (Join-Path $Directory 'mdnewz.exe')
+    Copy-Item -LiteralPath $sourceExe -Destination (Join-Path $Directory 'mdnews.exe')
     $settings = @{
         startup_connect = $false; check_version_minutes = 0; auto_update = $false
         servers = @(); rss_urls = @(); web_access = $false
@@ -23,7 +23,7 @@ if ($Mode -eq 'Prepare') {
         nzb_dir = (Join-Path $Directory 'nzb'); temp_dir = (Join-Path $Directory 'temp')
         log_to_file = $true
     } | ConvertTo-Json
-    [IO.File]::WriteAllText((Join-Path $Directory 'mdnewz-settings.json'), $settings)
+    [IO.File]::WriteAllText((Join-Path $Directory 'mdnews-settings.json'), $settings)
     New-Item -ItemType Directory -Path (Join-Path $Directory 'download') | Out-Null
     foreach ($name in @('toolbar', 'menu', 'paused', 'multi-one', 'multi-two')) {
         $xml = '<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="audit@example.invalid" date="1795132800" subject="&quot;{0}.bin&quot; yEnc (1/1)"><groups><group>alt.test</group></groups><segments><segment bytes="128" number="1">{0}@example.invalid</segment></segments></file></nzb>' -f $name
@@ -36,7 +36,7 @@ if ($Mode -eq 'Prepare') {
 }
 if (-not $Directory) { throw 'Verify requires -Directory from a completed smoke run.' }
 $Directory = (Resolve-Path -LiteralPath $Directory).Path
-$queue = @(Get-Content -Raw -LiteralPath (Join-Path $Directory 'mdnewz-queue.json') | ConvertFrom-Json)
+$queue = @(Get-Content -Raw -LiteralPath (Join-Path $Directory 'mdnews-queue.json') | ConvertFrom-Json)
 $expected = @{toolbar='Queued'; menu='Queued'; paused='Paused'; 'multi-one'='Queued'; 'multi-two'='Queued'}
 if ($queue.Count -ne $expected.Count) { throw "Expected 5 persisted collections, got $($queue.Count)." }
 foreach ($name in $expected.Keys) {

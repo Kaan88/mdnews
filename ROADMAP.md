@@ -1,4 +1,4 @@
-# mdnewz roadmap
+# mdnews roadmap
 
 ## Release 1.0.8 (2026-11-20)
 
@@ -35,7 +35,7 @@ acceptance gates are in `CONTINUATION_PLAN.md`.
 
 ### Current verification (2026-11-20)
 
-- Native polish audit: optimized `app/target/mdnewz-polished.exe` passed
+- Native polish audit: optimized `app/target/mdnews-polished.exe` passed
   516 hidden captures (129 cases × four DPI settings), with zero measured
   control-bound/static-text warnings, and expanded smoke at each DPI. Fixed
   Statistics tab registration/backgrounds, narrow toolbar/RSS layouts,
@@ -83,7 +83,7 @@ in a Windows 2000 look, the egui web UI and Web access, the Inno Setup
 installer and every planned feature.
 
 **GUI_PLAN done (2026-11-18, released in 1.0.6):** Phase 0 (engine split,
-`Command`/`Snapshot`/engine thread), Phase 1 (`mdnewz-server` JSON API with
+`Command`/`Snapshot`/engine thread), Phase 1 (`mdnews-server` JSON API with
 key/cookie auth and SSE, the egui web UI compiled to WebAssembly in `app/web`,
 Docker files) and Phase 2: the desktop app is now **native Win32** (`windows`
 crate, comctl32 v6, per-monitor DPI, light only, no egui). Main window,
@@ -120,14 +120,14 @@ content-based naming for obfuscated posts.
 | Statistics/history | Done | Real persisted history and daily/monthly transfer stats |
 | Installer/release | Done for private use | Portable zip, Inno Setup 7 per-user installer (replaces IExpress installs), shortcuts, Add/Remove Programs entry, uninstaller |
 | Desktop UI | Done (native Win32) | GUI_PLAN Phase 2: every window and dialog native; goldens from `PrintWindow` |
-| Web UI | Done | egui WebAssembly front end served by `mdnewz-server` or by the desktop app (Web access) |
+| Web UI | Done | egui WebAssembly front end served by `mdnews-server` or by the desktop app (Web access) |
 | Verification | Baseline done | 113 tests (+1 web), mock NNTP, golden screenshots, packaging, tray/download/shutdown scripts against the native window |
 | Code signing | Optional | No certificate configured |
 | Live service validation | Blocked | Needs a second server |
 
 ### Fixed: every download was byte-corrupted (2026-11-04)
 
-Reported by the user: RARs downloaded by mdnewz fail extraction while the same
+Reported by the user: RARs downloaded by mdnews fail extraction while the same
 NZB downloaded by IDM is fine. Confirmed and fixed.
 
 - **Cause.** `decode_yenc` (`app/src/download.rs`) decoded an escaped byte as
@@ -136,7 +136,7 @@ NZB downloaded by IDM is fine. Confirmed and fixed.
   106. Every byte whose encoded form needed escaping — roughly 1.6% of a random
   payload — was written 42 too high, so archives passed their length and
   progress checks but failed CRC/extraction. The bug has existed since the first
-  commit (`b81a2c9`), so **no mdnewz download before this fix can be trusted**,
+  commit (`b81a2c9`), so **no mdnews download before this fix can be trusted**,
   including anything from the `v1.0.0` release.
 - **Evidence.** `how-f4247f.nzb` output vs the same NZB downloaded by the
   original AltBinz: first difference at offset 10 of `part1.rar`, `0x0D` instead
@@ -306,7 +306,7 @@ Cut on 2026-11-18; see `REMOVED.md`.
 - Settings are enforced for proxy, thread priorities, auto-import,
   execute, log retention and history.
 - Download history and daily/monthly transfer statistics are real and persisted
-  in `mdnewz-history.json` / `mdnewz-stats.json`; demo values only appear
+  in `mdnews-history.json` / `mdnews-stats.json`; demo values only appear
   in screenshot mode.
 - Windows shutdown/hibernate/sleep/exit runs after a 15-second abortable countdown;
   the mock backend keeps the power calls testable.
@@ -353,20 +353,20 @@ Cut on 2026-11-18; see `REMOVED.md`.
 
 ## Installer: Inno Setup 7 (done 2026-11-18)
 
-Done: `installer/mdnewz.iss`, `build-installer.ps1` and a rewritten
+Done: `installer/mdnews.iss`, `build-installer.ps1` and a rewritten
 `installer-test.ps1` (update over a simulated IExpress install started the
 old env-var way, re-install with Inno flags, installed exe, uninstall; it
 passed on 2026-11-18). Not done: a real NQ_RELAUNCH self-update round trip
 from an installed 1.0.5 copy, and signing. The plan was:
 
-- `app/installer/mdnewz.iss` compiled by `build-installer.ps1`; same output
-  names (`mdnewz-<version>-Setup.exe` + `.sha256`), same release assets.
+- `app/installer/mdnews.iss` compiled by `build-installer.ps1`; same output
+  names (`mdnews-<version>-Setup.exe` + `.sha256`), same release assets.
 - Per-user, no admin: `PrivilegesRequired=lowest`, default dir
-  `{localappdata}\Programs\mdnewz`, Start Menu + optional Desktop shortcut,
+  `{localappdata}\Programs\mdnews`, Start Menu + optional Desktop shortcut,
   real uninstaller; settings/queue/history beside the exe are never deleted
   on reinstall or update.
 - Fixed `AppId` (Inno writes `<AppId>_is1` under the Uninstall key, not
-  `mdnewz`): on first install remove the old IExpress `mdnewz` entry and
+  `mdnews`): on first install remove the old IExpress `mdnews` entry and
   shortcuts so Apps & features shows one item.
 - Self-update: `update.rs` runs the setup with `/VERYSILENT
   /SUPPRESSMSGBOXES /NORESTART` (+ `/DIR=` of the running install); keep the
@@ -378,7 +378,7 @@ from an installed 1.0.5 copy, and signing. The plan was:
 
 ## Planned features (future)
 
-Features common in SABnzbd/NZBGet that mdnewz lacks, in priority order.
+Features common in SABnzbd/NZBGet that mdnews lacks, in priority order.
 None are started. Categories stay cut (see `REMOVED.md`).
 
 ### High value

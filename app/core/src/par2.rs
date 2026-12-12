@@ -348,7 +348,7 @@ mod tests {
             return;
         }
         let root = std::env::temp_dir().join(format!(
-            "mdnewz-par2-{}-{}",
+            "mdnews-par2-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -410,7 +410,7 @@ mod tests {
             eprintln!("skipped: tool not found");
             return;
         }
-        let root = std::env::temp_dir().join(format!("mdnewz-par2-od-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnews-par2-od-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let data: Vec<u8> = (0..60_000u32).map(|i| (i.wrapping_mul(13) % 251) as u8).collect();
@@ -484,7 +484,7 @@ mod tests {
             eprintln!("skipped: tool not found");
             return;
         }
-        let root = std::env::temp_dir().join(format!("mdnewz-par2-nfo-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mdnews-par2-nfo-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let data: Vec<u8> = (0..40_000u32).map(|i| (i.wrapping_mul(37) % 251) as u8).collect();
@@ -521,7 +521,7 @@ mod tests {
             return;
         }
         let root = std::env::temp_dir().join(format!(
-            "mdnewz-par2-rar-{}-{}",
+            "mdnews-par2-rar-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

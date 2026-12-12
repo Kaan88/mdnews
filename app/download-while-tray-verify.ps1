@@ -4,16 +4,16 @@ $ErrorActionPreference = 'Stop'
 # temporary config folder (NQ_CONFIG): the settings, queue and logs in app\
 # are not touched.
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$exe = Join-Path $root 'target\debug\mdnewz-win32.exe'
-$config = Join-Path $env:TEMP ('mdnewz-tray-download-' + [Guid]::NewGuid().ToString('N'))
-$settings = Join-Path $config 'mdnewz-settings.json'
-$queue = Join-Path $config 'mdnewz-queue.json'
+$exe = Join-Path $root 'target\debug\mdnews-win32.exe'
+$config = Join-Path $env:TEMP ('mdnews-tray-download-' + [Guid]::NewGuid().ToString('N'))
+$settings = Join-Path $config 'mdnews-settings.json'
+$queue = Join-Path $config 'mdnews-queue.json'
 $outputDir = Join-Path $config 'download'
-$mockScript = Join-Path $env:TEMP 'mdnewz-mock-nntp.py'
+$mockScript = Join-Path $env:TEMP 'mdnews-mock-nntp.py'
 $port = Get-Random -Minimum 20000 -Maximum 40000
 $proc = $null
 if (-not (Test-Path $exe)) { throw 'Build the debug executable first.' }
-if (Get-Process mdnewz -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { throw 'Close the debug mdnewz first.' }
+if (Get-Process mdnews -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { throw 'Close the debug mdnews first.' }
 
 Add-Type @"
 using System;
@@ -120,7 +120,7 @@ try {
     $main = [IntPtr]::Zero
     for ($i = 0; $i -lt 100 -and $main -eq [IntPtr]::Zero; $i++) {
         Start-Sleep -Milliseconds 200
-        $main = Find-Own 'mdnewz 1.0.8'
+        $main = Find-Own 'mdnews 1.0.8'
     }
     if ($main -eq [IntPtr]::Zero) { throw 'main window not found' }
     Start-Sleep -Seconds 2
@@ -150,7 +150,7 @@ try {
     Write-Output "payload length=$($content.Length) content='$content'"
     if ($content -ne 'ABCDEFGHIJ') { throw 'unexpected mock payload' }
 
-    $tray = Find-Own 'mdnewz Tray'
+    $tray = Find-Own 'mdnews Tray'
     if ($tray -eq [IntPtr]::Zero) { throw 'tray window not found' }
     [void][DownloadTrayCheck]::PostMessage($tray, 0x8002, [IntPtr]::Zero, [IntPtr]::Zero)
     if (-not $proc.WaitForExit(10000)) { throw 'tray Exit did not close the app' }

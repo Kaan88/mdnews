@@ -6,7 +6,7 @@
 #   ./docker-smoke.sh            (run in app/ on a Docker host)
 set -eu
 cd "$(dirname "$0")"
-IMAGE=mdnewz:smoke
+IMAGE=mdnews:smoke
 NAME=nq-smoke-$$
 # Not /tmp: a small tmpfs trips the low-free-space pause.
 WORK=$(mktemp -d "$PWD/.smoke.XXXXXX")
@@ -35,7 +35,7 @@ for i in $(seq 1 30); do
 done
 [ "$(docker inspect -f '{{.State.Health.Status}}' "$NAME")" = healthy ] || fail "not healthy"
 echo "ok: healthy"
-curl -s "127.0.0.1:$PORT/" | grep -q mdnewz-web.js || fail "no egui page at /"
+curl -s "127.0.0.1:$PORT/" | grep -q mdnews-web.js || fail "no egui page at /"
 echo "ok: egui web UI at /"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "127.0.0.1:$PORT/api/state")" = 401 ] || fail "state without key"
 echo "ok: API needs the key"
@@ -62,6 +62,6 @@ python3 -c "import sys; sys.exit(open(sys.argv[1],'rb').read() != bytes(i % 256 
     "$WORK/downloads/Docker.Smoke/payload.bin" || fail "payload differs"
 echo "ok: NZB uploaded, downloaded and in the history"
 docker stop "$NAME" >/dev/null
-[ -f "$WORK/config/mdnewz-history.json" ] || fail "history not saved on stop"
+[ -f "$WORK/config/mdnews-history.json" ] || fail "history not saved on stop"
 echo "ok: state saved on docker stop"
 echo "DOCKER SMOKE TEST PASSED"

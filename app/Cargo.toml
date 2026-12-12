@@ -1,8 +1,8 @@
 [package]
-name = "mdnewz-win32"
+name = "mdnews-win32"
 version = "1.0.8"
 edition = "2021"
-default-run = "mdnewz-win32"
+default-run = "mdnews-win32"
 
 [workspace]
 members = [".", "core", "server", "web", "desktop"]
@@ -10,8 +10,8 @@ default-members = [".", "core", "server", "desktop"]
 resolver = "2"
 
 [dependencies]
-mdnewz-core = { path = "core" }
-mdnewz-server = { path = "server" }
+mdnews-core = { path = "core" }
+mdnews-server = { path = "server" }
 png = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

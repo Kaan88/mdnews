@@ -1,10 +1,10 @@
-# mdnewz in Docker. Put NQ_API_KEY=... (and optionally PUID, PGID, TZ)
+# mdnews in Docker. Put NQ_API_KEY=... (and optionally PUID, PGID, TZ)
 # in a .env file beside this one, then: docker compose up -d
 # Open http://localhost:8480/ and sign in with the API key.
 services:
-  mdnewz:
+  mdnews:
     build: .
-    image: mdnewz:1.0.8-web.1
+    image: mdnews:1.0.8-web.1
     pull_policy: never
     restart: unless-stopped
     ports:

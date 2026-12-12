@@ -1,10 +1,10 @@
 # Native Compact desktop migration
 
-Latest production candidate and follow-up verification: `target/mdnewz-polished.exe`.
+Latest production candidate and follow-up verification: `target/mdnews-polished.exe`.
 See `UI_POLISH_AUDIT.md` for the 516-case hidden polish pass and corrections.
 
 The user approved the polished Compact Win32 mockup on 2026-11-20 and asked to
-use it in mdnewz. This is applied to the production Rust desktop frontend,
+use it in mdnews. This is applied to the production Rust desktop frontend,
 not just the demo. The engine, server and egui web frontend are unchanged.
 
 ## Native implementation
@@ -27,7 +27,7 @@ From `app`, with the process-local wrapper cleared only if needed:
 
 ```powershell
 $env:RUSTC_WRAPPER = ''
-cargo rustc --locked --offline -p mdnewz-win32 --bin mdnewz-win32 -- -o target/native-compact.exe
+cargo rustc --locked --offline -p mdnews-win32 --bin mdnews-win32 -- -o target/native-compact.exe
 $exe = (Resolve-Path target/native-compact.exe).Path
 $p = Start-Process $exe -ArgumentList '--ui-smoke' -WindowStyle Hidden -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Native smoke failed: $($p.ExitCode)" }

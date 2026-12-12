@@ -2,7 +2,7 @@ param(
     [switch]$SkipPackage
 )
 
-# Builds dist\mdnewz-<version>-Setup.exe (+ .sha256) with Inno Setup 7
+# Builds dist\mdnews-<version>-Setup.exe (+ .sha256) with Inno Setup 7
 # from the portable folder package.ps1 makes.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -14,8 +14,8 @@ try {
     }
 
     $dist = Join-Path $root 'dist'
-    $folder = Join-Path $dist "mdnewz-$version"
-    if (-not (Test-Path -LiteralPath (Join-Path $folder 'mdnewz.exe'))) {
+    $folder = Join-Path $dist "mdnews-$version"
+    if (-not (Test-Path -LiteralPath (Join-Path $folder 'mdnews.exe'))) {
         throw "Portable folder is missing: $folder (run package.ps1)"
     }
 
@@ -29,15 +29,15 @@ try {
         throw 'ISCC.exe not found: install Inno Setup 7 or set NQ_ISCC.'
     }
 
-    $output = Join-Path $dist "mdnewz-$version-Setup.exe"
+    $output = Join-Path $dist "mdnews-$version-Setup.exe"
     Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue
-    & $iscc /Q "/DAppVersion=$version" "/DDistDir=$folder" "/DOutputDir=$dist" (Join-Path $root 'installer\mdnewz.iss')
+    & $iscc /Q "/DAppVersion=$version" "/DDistDir=$folder" "/DOutputDir=$dist" (Join-Path $root 'installer\mdnews.iss')
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $output)) {
         throw "ISCC failed with exit code $LASTEXITCODE"
     }
 
     $hash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash
-    Set-Content -LiteralPath ($output + '.sha256') -Value ($hash + '  mdnewz-' + $version + '-Setup.exe') -Encoding ascii
+    Set-Content -LiteralPath ($output + '.sha256') -Value ($hash + '  mdnews-' + $version + '-Setup.exe') -Encoding ascii
 
     Write-Output "Wrote $output"
     Write-Output "Size: $((Get-Item -LiteralPath $output).Length) bytes"
