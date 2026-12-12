@@ -25,7 +25,7 @@ mod scroll;
 mod ui_audit;
 mod queue;
 mod setup;
-mod shutdown;
+use mdnews_core::shutdown;
 mod tray;
 mod update;
 

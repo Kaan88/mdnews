@@ -11,6 +11,7 @@ mod app;
 mod queue;
 mod setup;
 mod editor;
+mod power;
 mod stats;
 mod web;
 mod ui;
@@ -101,6 +102,7 @@ fn main() {
     // The window drains the engine's events and reads whole collections through the host; it
     // stops the engine's thread when the window closes.
     window.host = Some(host);
+    window.shutdown_mode = mdnews_core::shutdown::ShutdownMode::Real;
     let config = Config::new(APP_NAME).size(1280.0, 800.0).min_size(760.0, 480.0).app_id("mdnews").dark(dark);
     if let Err(e) = host::run(config, window) {
         eprintln!("{APP_NAME}: {e}");
@@ -142,6 +144,10 @@ mod screenshot {
                 let mut setup = Setup::open(&host.with(|e| e.settings.clone()), 4);
                 setup.edit_server(Some(0));
                 ui.setup = Some(setup);
+            }
+            Some("shutdown") => {
+                let c = mdnews_core::shutdown::Countdown { armed: true, until: Some(std::time::Instant::now() + std::time::Duration::from_secs(12)) };
+                ui.power = Some(crate::power::Power::open("Exit", &c, std::time::Instant::now()));
             }
             Some("notes") => ui.editor = Some(crate::editor::Editor::notes("Ask Deniz about the second server.\nThe archive password for the tools set is in the mail from March.")),
             Some("rss") => {

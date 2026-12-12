@@ -13,5 +13,6 @@ pub mod command;
 pub mod host;
 pub mod snapshot;
 pub mod tools;
+pub mod shutdown;
 #[cfg(test)]
 mod engine_tests;

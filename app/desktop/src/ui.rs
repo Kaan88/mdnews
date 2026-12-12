@@ -111,6 +111,7 @@ pub enum Cmd {
     Notes,
     RssFeeds,
     ExportNzb,
+    ShutdownWhenDone,
     ChangeFolder,
     ChangeUnrarFolder,
     NotYet(&'static str),
@@ -426,6 +427,10 @@ pub struct Ui {
     pub stats: Option<crate::stats::StatsView>,
     /// Notes or RSS feeds, while open.
     pub editor: Option<crate::editor::Editor>,
+    /// Shut down when done, while open.
+    pub power: Option<crate::power::Power>,
+    /// Whether the window will shut down when the queue is done.
+    pub shutdown_armed: bool,
     pub hot: Option<Hot>,
     pub pressed: Option<Hot>,
     /// A short line the window shows for a few seconds (bottom right).
@@ -468,6 +473,8 @@ impl Ui {
             setup: None,
             stats: None,
             editor: None,
+            power: None,
+            shutdown_armed: false,
             hot: None,
             pressed: None,
             note: None,
@@ -675,7 +682,7 @@ impl Ui {
                 Node::new(it(Cmd::RssFeeds, "&RSS feeds...")),
                 Node::new(it(Cmd::RssTimer, "Refresh RSS on a &timer").checked(s.rss_timer)),
                 Node::new(it(Cmd::Scheduler, "Use the s&cheduler").checked(self.setting_bool("scheduler_enabled")).sep()),
-                Node::new(it(Cmd::NotYet("Shut down when done"), "Shut &down when done...")),
+                Node::new(it(Cmd::ShutdownWhenDone, "Shut &down when done...").checked(self.shutdown_armed)),
             ],
         );
         let help = TopMenu::new(
@@ -879,6 +886,10 @@ impl Ui {
         }
         if self.editor.is_some() {
             self.draw_editor(p, env);
+        }
+        if let Some(w) = &mut self.power {
+            w.form.set_high_contrast(env.high_contrast);
+            w.form.draw(p, &pal, window, env.caret_on);
         }
         if self.dialog.is_some() {
             self.draw_dialog(p, env);

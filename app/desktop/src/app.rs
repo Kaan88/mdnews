@@ -28,12 +28,36 @@ use crate::setup::{Act, Setup};
 use mdshared_ui::textarea::Outcome as TextOutcome;
 use crate::stats::StatsView;
 use crate::editor::{Btn, Done, Editor};
+use crate::power::{Power, PowerAct};
+use mdnews_core::shutdown::{self, Countdown, CountdownStep, ShutdownMode, ShutdownOutcome};
 use crate::ui::{Dialog, Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
 
 /// How often the window takes the engine's newest snapshot.
 const REFRESH: Duration = Duration::from_millis(250);
 /// How long a short note stays.
 const NOTE_FOR: Duration = Duration::from_secs(4);
+
+/// Passes one event to a settings form, as Setup does.
+fn route_form(form: &mut mdshared_ui::settings::Form, event: &Event, mods: mdshared_ui::keys::Mods, (px, py): (f32, f32)) -> SetupOutcome {
+    match event {
+        Event::PointerMove { x, y } => form.pointer(*x, *y),
+        Event::Press { x, y, button: Button::Left, clicks } => form.press(*x, *y, mods, (*clicks).min(2) as u8),
+        Event::Release { x, y, button: Button::Left } => form.release(*x, *y),
+        Event::Wheel { dy, .. } => {
+            if form.wheel(px, py, *dy) {
+                SetupOutcome::Redraw
+            } else {
+                SetupOutcome::None
+            }
+        }
+        Event::Key(k) => match &k.name {
+            Some(n) => form.key_with_repeat(n, k.mods, k.text.as_deref(), k.repeat),
+            None => SetupOutcome::None,
+        },
+        Event::CloseRequested => SetupOutcome::Closed,
+        _ => SetupOutcome::None,
+    }
+}
 
 /// What a native picker chose.
 enum Picked {
@@ -59,6 +83,9 @@ pub struct Window {
     /// What a native picker chose, from its helper thread.
     picked_tx: mpsc::Sender<Picked>,
     picked_rx: mpsc::Receiver<Picked>,
+    countdown: Countdown,
+    /// Mock in tests: the power action is only logged.
+    pub shutdown_mode: ShutdownMode,
     /// Engine events waiting for the dialog in front to close.
     waiting: std::collections::VecDeque<EngineEvent>,
 }
@@ -80,6 +107,8 @@ impl Window {
             host: None,
             picked_tx,
             picked_rx,
+            countdown: Countdown::default(),
+            shutdown_mode: ShutdownMode::Mock,
             waiting: std::collections::VecDeque::new(),
         }
     }
@@ -112,12 +141,93 @@ impl Window {
         while let Ok(p) = self.picked_rx.try_recv() {
             self.picked(cx, p);
         }
+        self.tick_shutdown(cx);
         if let Some((_, at)) = &self.ui.note {
             if cx.now().duration_since(*at) > NOTE_FOR {
                 self.ui.note = None;
                 cx.request_redraw_all();
             }
         }
+    }
+
+    fn log(&mut self, area: &str, line: &str) {
+        if let Some(h) = &mut self.host {
+            h.with(|e| e.log(area, line));
+        }
+    }
+
+    fn shutdown_method(&self) -> String {
+        self.ui.snap.settings.get("shutdown_method").and_then(|v| v.as_str()).unwrap_or("Exit").to_string()
+    }
+
+    /// Runs the armed countdown on the newest snapshot, as the Win32 window's timer does.
+    fn tick_shutdown(&mut self, cx: &mut Cx<'_, ()>) {
+        let now = Instant::now();
+        let method = self.shutdown_method();
+        match self.countdown.tick(now, self.ui.snap.all_done, &method) {
+            CountdownStep::Nothing => {}
+            CountdownStep::Started => self.log("Shutdown", "All tasks finished. Shutdown scheduled."),
+            CountdownStep::Cancelled => self.log("Shutdown", "Countdown cancelled: unfinished tasks remain."),
+            CountdownStep::Fire(action) => {
+                self.log("Shutdown", &format!("All tasks finished. Running {}.", action.label()));
+                if self.shutdown_mode == ShutdownMode::Real {
+                    if let Some(h) = &mut self.host {
+                        h.with(|e| e.save_all());
+                    }
+                }
+                match shutdown::execute(action, self.shutdown_mode) {
+                    Ok(ShutdownOutcome::Executed(d)) => self.log("Shutdown", &format!("{}: {d}", action.label())),
+                    Ok(ShutdownOutcome::Mocked(d)) => self.log("Shutdown", &format!("{} simulated: {d}", action.label())),
+                    Ok(ShutdownOutcome::ExitApplication) => {
+                        self.log("Shutdown", "Exiting mdnews.");
+                        cx.exit();
+                    }
+                    Err(err) => {
+                        self.log("Error", &format!("Shutdown failed: {err}"));
+                        self.ui.dialog = Some(Dialog::info("Shutdown", err));
+                    }
+                }
+            }
+        }
+        if self.ui.shutdown_armed != self.countdown.armed {
+            self.ui.shutdown_armed = self.countdown.armed;
+            cx.request_redraw_all();
+        }
+        if let Some(p) = &mut self.ui.power {
+            p.sync(&self.countdown, now);
+            cx.request_redraw_all();
+        }
+    }
+
+    fn power_event(&mut self, cx: &mut Cx<'_, ()>, event: &Event) {
+        let mods = cx.mods();
+        let pointer = self.pointer;
+        if let Event::PointerMove { x, y } = event {
+            self.pointer = (*x, *y);
+        }
+        let Some(p) = &mut self.ui.power else { return };
+        let out = route_form(&mut p.form, event, mods, pointer);
+        match p.outcome(out) {
+            PowerAct::None => return,
+            PowerAct::Redraw => {}
+            PowerAct::Closed => self.ui.power = None,
+            PowerAct::Method(m) => self.send(vec![Command::MergeSettings(serde_json::json!({ "shutdown_method": m }))]),
+            PowerAct::Arm(on) => {
+                if on {
+                    self.countdown.armed = true;
+                } else {
+                    self.countdown.abort();
+                }
+                self.log("Shutdown", if on { "Shutdown armed." } else { "Shutdown disarmed." });
+                self.tick_shutdown(cx);
+            }
+            PowerAct::Abort => {
+                self.countdown.abort();
+                self.log("Shutdown", "Shutdown aborted.");
+                self.tick_shutdown(cx);
+            }
+        }
+        cx.request_redraw_all();
     }
 
     fn picked(&mut self, cx: &mut Cx<'_, ()>, p: Picked) {
@@ -244,6 +354,10 @@ impl Window {
                         let _ = tx.send(if unrar { Picked::UnrarFolder(id, f) } else { Picked::Folder(id, f) });
                     }
                 });
+            }
+            Cmd::ShutdownWhenDone => {
+                let method = self.shutdown_method();
+                self.ui.power = Some(Power::open(&method, &self.countdown, Instant::now()));
             }
             Cmd::Notes => {
                 let text = self.ui.snap.settings.get("notes").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -984,6 +1098,11 @@ impl App for Window {
         }
         if self.ui.dialog.is_some() {
             self.dialog_event(cx, &event);
+            self.wake(cx);
+            return;
+        }
+        if self.ui.power.is_some() {
+            self.power_event(cx, &event);
             self.wake(cx);
             return;
         }

@@ -25,7 +25,8 @@ impl PowerAction {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Shutdown => "Shutdown Windows",
+            Self::Shutdown if cfg!(windows) => "Shutdown Windows",
+            Self::Shutdown => "Shut down",
             Self::Hibernate => "Hibernate",
             Self::Sleep => "Sleep",
             Self::ExitApplication => "Exit",
@@ -34,15 +35,28 @@ impl PowerAction {
 
     pub fn plan(self) -> Plan {
         match self {
-            Self::Shutdown => Plan::Command {
+            Self::Shutdown if cfg!(windows) => Plan::Command {
                 program: "shutdown.exe",
                 args: &["/s", "/t", "0"],
             },
-            Self::Hibernate => Plan::Command {
+            Self::Hibernate if cfg!(windows) => Plan::Command {
                 program: "shutdown.exe",
                 args: &["/h"],
             },
-            Self::Sleep => Plan::Suspend,
+            Self::Sleep if cfg!(windows) => Plan::Suspend,
+            // Elsewhere systemd's own commands, which ask polkit as the desktop does.
+            Self::Shutdown => Plan::Command {
+                program: "systemctl",
+                args: &["poweroff"],
+            },
+            Self::Hibernate => Plan::Command {
+                program: "systemctl",
+                args: &["hibernate"],
+            },
+            Self::Sleep => Plan::Command {
+                program: "systemctl",
+                args: &["suspend"],
+            },
             Self::ExitApplication => Plan::ExitApplication,
         }
     }
@@ -214,7 +228,7 @@ mod tests {
         // What the app then runs, through the mock backend.
         assert_eq!(
             execute(PowerAction::Shutdown, ShutdownMode::Mock).unwrap(),
-            ShutdownOutcome::Mocked("shutdown.exe /s /t 0".into())
+            ShutdownOutcome::Mocked(PowerAction::Shutdown.plan().command_line())
         );
     }
 
@@ -248,6 +262,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn plans_are_inspectable_without_running_them() {
         assert_eq!(
             PowerAction::Shutdown.plan().command_line(),
@@ -265,6 +280,15 @@ mod tests {
             PowerAction::ExitApplication.plan(),
             Plan::ExitApplication
         );
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn plans_use_systemd_off_windows() {
+        assert_eq!(PowerAction::Shutdown.plan().command_line(), "systemctl poweroff");
+        assert_eq!(PowerAction::Hibernate.plan().command_line(), "systemctl hibernate");
+        assert_eq!(PowerAction::Sleep.plan().command_line(), "systemctl suspend");
+        assert_eq!(PowerAction::ExitApplication.plan(), Plan::ExitApplication);
     }
 
     #[test]
