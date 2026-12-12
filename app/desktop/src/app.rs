@@ -22,7 +22,8 @@ use mdshared_ui::table::HeaderRelease;
 use mdshared_ui::theme::{DARK, LIGHT};
 
 use crate::setup::{Act, Setup};
-use crate::ui::{Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
+use crate::stats::StatsView;
+use crate::ui::{Dialog, Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
 
 /// How often the window takes the engine's newest snapshot.
 const REFRESH: Duration = Duration::from_millis(250);
@@ -133,6 +134,24 @@ impl Window {
                 self.columns = Some(self.ui.columns_menu(id, l.header.x + 40.0, l.header.bottom()));
             }
             Cmd::SpeedMenu => self.ui.menu = Some(self.ui.speed_menu()),
+            Cmd::Statistics => {
+                self.ui.stats = Some(StatsView::new(0));
+                self.ui.history.sel.reset();
+                self.ui.history.scroll = 0.0;
+                self.ui.filter_focused = false;
+                self.ui.rebuild();
+            }
+            Cmd::RetryHistory => {
+                if let Some(i) = self.ui.history_selected() {
+                    let has_nzb = self.ui.snap.history.get(i).is_some_and(|h| !h.source.is_empty());
+                    if has_nzb {
+                        self.send(vec![Command::RetryHistory(i)]);
+                        self.ui.say("Queued again", cx.now());
+                    } else {
+                        self.ui.dialog = Some(Dialog::info("Retry", "This entry has no saved NZB to queue again.".into()));
+                    }
+                }
+            }
             Cmd::Setup => {
                 self.ui.setup = Some(Setup::open(&Settings::load(), 0));
                 self.ui.filter_focused = false;
@@ -158,6 +177,9 @@ impl Window {
 
     /// The list the keyboard works on.
     fn focused_list(&self) -> ListId {
+        if self.ui.stats.is_some() {
+            return ListId::History;
+        }
         self.ui.shown_lists()[0]
     }
 
@@ -205,6 +227,105 @@ impl Window {
             }
             _ => {}
         }
+    }
+
+    fn stats_event(&mut self, cx: &mut Cx<'_, ()>, event: Event) {
+        let Some(s) = &mut self.ui.stats else { return };
+        let r = s.search_rect;
+        let before = s.search.text().to_string();
+        let out = if r.w > 0.0 { s.search.on_event(cx, &mut s.input, r, s.search_focused, &event) } else { mdshared_ui::textfield::FieldOutcome::Unused };
+        if out == mdshared_ui::textfield::FieldOutcome::Focus {
+            s.search_focused = true;
+        }
+        let changed = s.search.text() != before;
+        if changed {
+            self.ui.history.scroll = 0.0;
+            self.ui.history.sel.reset();
+            self.ui.rebuild();
+        }
+        if out.taken() {
+            cx.request_redraw_all();
+            return;
+        }
+        match event {
+            Event::CloseRequested => self.ui.stats = None,
+            Event::PointerMove { x, y } => {
+                if let Some(id) = self.header_press {
+                    let l = self.ui.list_mut(id);
+                    let header = l.header;
+                    l.table.drag_to(header, x, y);
+                } else {
+                    self.hover(cx, x, y);
+                    return;
+                }
+            }
+            Event::Press { x, y, button, clicks } => {
+                let env = self.env(cx, false);
+                let hit = self.ui.hit(&env, x, y);
+                if let Some(s) = &mut self.ui.stats {
+                    if hit != Some(Hot::StatsSearch) {
+                        s.search_focused = false;
+                    }
+                    if let (Some(Hot::StatsTab(i)), Button::Left) = (hit, button) {
+                        s.page = i;
+                    }
+                }
+                self.press(cx, x, y, button, clicks);
+                return;
+            }
+            Event::Release { x, y, .. } => {
+                let env = self.env(cx, false);
+                let hit = self.ui.hit(&env, x, y);
+                if hit.is_some() && hit == self.ui.pressed {
+                    match hit {
+                        Some(Hot::StatsClose) => self.ui.stats = None,
+                        Some(Hot::StatsRetry) => self.run(cx, Cmd::RetryHistory),
+                        _ => {}
+                    }
+                }
+                self.release(cx, x, y);
+                return;
+            }
+            Event::Wheel { dy, .. } => {
+                let (x, y) = self.pointer;
+                if self.ui.list_at(x, y).is_some() {
+                    self.ui.history.wheel(dy);
+                }
+            }
+            Event::Key(k) => {
+                let searching = self.ui.stats.as_ref().is_some_and(|s| s.search_focused);
+                match (&k.name, k.mods.ctrl) {
+                    (Some(KeyName::Escape), _) if searching => {
+                        if let Some(s) = &mut self.ui.stats {
+                            s.search_focused = false;
+                        }
+                    }
+                    (Some(KeyName::Escape), _) => self.ui.stats = None,
+                    (Some(KeyName::Char('f')), true) => {
+                        if let Some(s) = &mut self.ui.stats {
+                            s.page = crate::stats::HISTORY;
+                            s.search_focused = true;
+                            s.search.field_mut().select_all();
+                        }
+                    }
+                    (Some(KeyName::Enter), false) => self.run(cx, Cmd::RetryHistory),
+                    (Some(KeyName::Tab), true) => {
+                        if let Some(s) = &mut self.ui.stats {
+                            let n = crate::stats::PAGES.len();
+                            s.page = if k.mods.shift { (s.page + n - 1) % n } else { (s.page + 1) % n };
+                        }
+                    }
+                    (Some(KeyName::Up | KeyName::Down | KeyName::Home | KeyName::End | KeyName::PageUp | KeyName::PageDown), false)
+                        if !searching =>
+                    {
+                        self.key(cx, &k);
+                    }
+                    _ => {}
+                }
+            }
+            _ => return,
+        }
+        cx.request_redraw_all();
     }
 
     fn setup_event(&mut self, cx: &mut Cx<'_, ()>, event: &Event) {
@@ -323,6 +444,9 @@ impl Window {
                     l.sel.context(i);
                 } else {
                     l.sel.click(i, mods);
+                }
+                if id == ListId::History && button == Button::Left && clicks >= 2 {
+                    self.run(cx, Cmd::RetryHistory);
                 }
                 if id == ListId::Queue {
                     self.ui.files.scroll = 0.0;
@@ -611,6 +735,12 @@ impl App for Window {
         if self.ui.filter.on_timer(cx, &mut self.ui.filter_input, r, name).taken() {
             return;
         }
+        if let Some(s) = &mut self.ui.stats {
+            let r = s.search_rect;
+            if s.search.on_timer(cx, &mut s.input, r, name).taken() {
+                return;
+            }
+        }
         if let Some(d) = &mut self.ui.dialog {
             if let Some(f) = &mut d.field {
                 let r = d.field_rect;
@@ -654,6 +784,13 @@ impl App for Window {
         }
         if self.ui.dialog.is_some() {
             self.dialog_event(cx, &event);
+            self.wake(cx);
+            return;
+        }
+        if self.ui.stats.is_some() {
+            if !self.popups(cx, &event) {
+                self.stats_event(cx, event);
+            }
             self.wake(cx);
             return;
         }
@@ -719,11 +856,13 @@ impl App for Window {
     }
 
     fn draw(&mut self, cx: &mut Cx<'_, ()>, p: &mut Painter, _damage: Rect) {
-        let caret_on = self.ui.filter_focused || self.ui.dialog.as_ref().is_some_and(|d| d.field.is_some());
+        let stats_search = self.ui.stats.as_ref().is_some_and(|s| s.search_focused);
+        let caret_on = self.ui.filter_focused || stats_search || self.ui.dialog.as_ref().is_some_and(|d| d.field.is_some());
         let caret_on = if caret_on {
-            let field = match &mut self.ui.dialog {
-                Some(d) => d.field.as_mut().map(|f| f.field_mut()),
-                None => Some(self.ui.filter.field_mut()),
+            let field = match (&mut self.ui.dialog, &mut self.ui.stats) {
+                (Some(d), _) => d.field.as_mut().map(|f| f.field_mut()),
+                (None, Some(st)) if stats_search => Some(st.search.field_mut()),
+                _ => Some(self.ui.filter.field_mut()),
             };
             let focused = cx.focused();
             field.is_some_and(|f| f.blink_caret(cx.anim(), "caret", self.blink, focused))

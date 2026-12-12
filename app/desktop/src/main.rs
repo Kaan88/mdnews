@@ -10,6 +10,7 @@
 mod app;
 mod queue;
 mod setup;
+mod stats;
 mod web;
 mod ui;
 
@@ -138,6 +139,14 @@ mod screenshot {
                 let mut setup = Setup::open(&host.with(|e| e.settings.clone()), 4);
                 setup.edit_server(Some(0));
                 ui.setup = Some(setup);
+            }
+            Some(d) if d.starts_with("stats") => {
+                let page = d.split(':').nth(1).and_then(|n| n.parse().ok()).unwrap_or(0);
+                ui.stats = Some(crate::stats::StatsView::new(page));
+                ui.rebuild();
+                if ui.history.count > 1 {
+                    ui.history.sel.select_only(1);
+                }
             }
             Some(d) if d.starts_with("setup") => {
                 let page = d.split(':').nth(1).and_then(|n| n.parse().ok()).unwrap_or(0);

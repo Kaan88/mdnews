@@ -106,6 +106,8 @@ pub enum Cmd {
     Submenu,
     /// What the dialogs, the setup and the updater bring in the next steps of the port.
     Setup,
+    Statistics,
+    RetryHistory,
     NotYet(&'static str),
 }
 
@@ -118,6 +120,7 @@ pub enum ListId {
     Par2,
     Log,
     Rss,
+    History,
 }
 
 /// One list: its columns, its scroll, its selection, and where it was last drawn.
@@ -297,6 +300,10 @@ pub enum Hot {
     Split,
     Filter,
     DialogButton(usize),
+    StatsTab(usize),
+    StatsClose,
+    StatsRetry,
+    StatsSearch,
 }
 
 /// What the window needs from the host to draw, so that drawing needs no host.
@@ -383,10 +390,12 @@ pub struct Ui {
     pub par2: List,
     pub log: List,
     pub rss: List,
+    pub history: List,
     /// The snapshot's queue rows the queue list shows, in its order.
     pub queue_rows: Vec<usize>,
     pub log_rows: Vec<usize>,
     pub rss_rows: Vec<usize>,
+    pub history_rows: Vec<usize>,
     pub filter: FramedField,
     pub filter_input: FieldInput,
     pub filter_focused: bool,
@@ -396,6 +405,8 @@ pub struct Ui {
     pub dialog: Option<Dialog>,
     /// Setup, while it is open.
     pub setup: Option<crate::setup::Setup>,
+    /// Statistics, while it is open.
+    pub stats: Option<crate::stats::StatsView>,
     pub hot: Option<Hot>,
     pub pressed: Option<Hot>,
     /// A short line the window shows for a few seconds (bottom right).
@@ -423,9 +434,11 @@ impl Ui {
             par2: List::new(&queue::PAR2_COLUMNS, 0, None),
             log: List::new(&queue::LOG_COLUMNS, 2, None),
             rss: List::new(&queue::RSS_COLUMNS, 2, None),
+            history: List::new(&queue::HISTORY_COLUMNS, 0, None),
             queue_rows: vec![],
             log_rows: vec![],
             rss_rows: vec![],
+            history_rows: vec![],
             filter: FramedField::new().with_icon(glyph::SEARCH).with_placeholder("Filter"),
             filter_input: FieldInput::new(),
             filter_focused: false,
@@ -434,6 +447,7 @@ impl Ui {
             menu: None,
             dialog: None,
             setup: None,
+            stats: None,
             hot: None,
             pressed: None,
             note: None,
@@ -512,10 +526,12 @@ impl Ui {
         self.rss_rows =
             (0..self.snap.rss.len()).filter(|&i| queue::passes(&f, &[&self.snap.rss[i].name, &self.snap.rss[i].description])).collect();
         self.rss.count = self.rss_rows.len();
+        self.history_rows = self.history_matches();
+        self.history.count = self.history_rows.len();
         self.par2.count = self.snap.par2.len();
         self.conns.count = self.snap.threads.len();
         self.files.count = self.current().map(|c| c.file_rows.len()).unwrap_or(0);
-        for l in [&mut self.log, &mut self.rss, &mut self.par2, &mut self.conns, &mut self.files] {
+        for l in [&mut self.log, &mut self.rss, &mut self.history, &mut self.par2, &mut self.conns, &mut self.files] {
             l.sel.truncate(l.count);
         }
     }
@@ -549,6 +565,7 @@ impl Ui {
             ListId::Par2 => &self.par2,
             ListId::Log => &self.log,
             ListId::Rss => &self.rss,
+            ListId::History => &self.history,
         }
     }
 
@@ -560,6 +577,7 @@ impl Ui {
             ListId::Par2 => &mut self.par2,
             ListId::Log => &mut self.log,
             ListId::Rss => &mut self.rss,
+            ListId::History => &mut self.history,
         }
     }
 
@@ -626,7 +644,7 @@ impl Ui {
                 Node::new(it(Cmd::Tab(Tab::Rss), "&RSS").checked(self.tab == Tab::Rss)),
                 Node::new(it(Cmd::LowerPane, "Files and &connections pane").hint("F9").checked(self.lower_shown).sep()),
                 Node::new(it(Cmd::Columns, "Colu&mns...")),
-                Node::new(it(Cmd::NotYet("Statistics"), "&Statistics...").sep()),
+                Node::new(it(Cmd::Statistics, "&Statistics...").sep()),
                 Node::new(it(Cmd::NotYet("Notes"), "&Notes...")),
             ],
         );
@@ -826,6 +844,9 @@ impl Ui {
             p.shadow(r, 6.0, pal.dark);
             p.frame(r, 6.0, pal.popup, pal.popup_line);
             p.text(Face::Ui, 12.5, r.x + 12.0, r.cy(), text, pal.text, w);
+        }
+        if self.stats.is_some() {
+            self.draw_stats(p, env);
         }
         if self.dialog.is_some() {
             self.draw_dialog(p, env);
@@ -1040,7 +1061,7 @@ impl Ui {
         }
     }
 
-    fn place(&mut self, id: ListId, r: Rect) {
+    pub(crate) fn place(&mut self, id: ListId, r: Rect) {
         let l = self.list_mut(id);
         l.header = Rect::new(r.x, r.y, r.w, table::HEADER_H.min(r.h));
         l.body = Rect::new(r.x, l.header.bottom(), r.w, (r.h - l.header.h).max(0.0));
@@ -1049,7 +1070,7 @@ impl Ui {
         l.scroll = rows.scroll;
     }
 
-    fn draw_list(&mut self, p: &mut Painter, id: ListId, env: &Env) {
+    pub(crate) fn draw_list(&mut self, p: &mut Painter, id: ListId, env: &Env) {
         let pal = self.pal;
         let hot_header = match self.hot {
             Some(Hot::Header(l, h)) if l == id => Some(h),
@@ -1094,6 +1115,8 @@ impl Ui {
                 ListId::Par2 => "No PAR2 sets",
                 ListId::Log => "Nothing logged",
                 ListId::Rss => "No RSS items",
+                ListId::History if self.snap.history.is_empty() => "Nothing downloaded yet",
+                ListId::History => "Nothing in the history matches the search",
             };
             p.text_center(Face::Ui, 13.0, Rect::new(body.x, body.y, body.w, 60.0), empty, pal.muted);
         }
@@ -1152,6 +1175,15 @@ impl Ui {
                     _ => pal.text,
                 };
                 (queue::log_cell(l, col), if col == 0 { pal.muted } else { ink })
+            }
+            ListId::History => {
+                let Some(h) = self.history_rows.get(row).and_then(|&i| s.history.get(i)) else { return };
+                let ink = match h.status.as_str() {
+                    "Failed" => pal.danger,
+                    "Incomplete" => pal.warn,
+                    _ => pal.text,
+                };
+                (queue::history_cell(h, col), if col == 3 { ink } else { pal.text })
             }
             ListId::Rss => {
                 let Some(r) = self.rss_rows.get(row).and_then(|&i| s.rss.get(i)) else { return };
@@ -1215,6 +1247,32 @@ impl Ui {
         if let Some(d) = &self.dialog {
             return d.button_rects.iter().position(|r| r.contains(x, y)).map(Hot::DialogButton);
         }
+        if let Some(s) = &self.stats {
+            if let Some(i) = s.tab_rects.iter().position(|r| r.contains(x, y)) {
+                return Some(Hot::StatsTab(i));
+            }
+            if s.close_rect.contains(x, y) {
+                return Some(Hot::StatsClose);
+            }
+            if s.retry_rect.contains(x, y) {
+                return Some(Hot::StatsRetry);
+            }
+            if s.search_rect.contains(x, y) {
+                return Some(Hot::StatsSearch);
+            }
+            if s.page == crate::stats::HISTORY {
+                let l = &self.history;
+                if let Some(h) = l.table.hit(l.header, x, y) {
+                    return Some(Hot::Header(ListId::History, h));
+                }
+                if l.body.contains(x, y) {
+                    if let Some(i) = l.rows().row_at(l.body, x, y) {
+                        return Some(Hot::Row(ListId::History, i));
+                    }
+                }
+            }
+            return None;
+        }
         if y < chrome::TITLE_H {
             if !chrome::NATIVE_FRAME {
                 for b in [WinButton::Close, WinButton::Max, WinButton::Min] {
@@ -1259,6 +1317,10 @@ impl Ui {
 
     /// The list under `x`, `y`.
     pub fn list_at(&self, x: f32, y: f32) -> Option<ListId> {
+        if self.stats.is_some() {
+            let l = &self.history;
+            return (l.body.contains(x, y) || l.header.contains(x, y)).then_some(ListId::History);
+        }
         self.shown_lists().into_iter().find(|id| {
             let l = self.list(*id);
             l.body.contains(x, y) || l.header.contains(x, y)

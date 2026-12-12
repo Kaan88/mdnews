@@ -163,6 +163,19 @@ pub fn log_cell(l: &LogLine, id: u32) -> String {
 
 pub const RSS_COLUMNS: [(&str, f32, bool); 3] = [("Name", 480.0, false), ("Date", 160.0, false), ("Description", 500.0, false)];
 
+pub const HISTORY_COLUMNS: [(&str, f32, bool); 4] = [("Name", 400.0, false), ("Date", 150.0, false), ("Size", 100.0, true), ("Status", 120.0, false)];
+
+pub fn history_cell(h: &mdnews_core::engine::HistoryItem, id: u32) -> String {
+    match id {
+        0 => h.name.clone(),
+        1 => h.date.clone(),
+        2 => h.size.clone(),
+        3 if h.status.is_empty() => "Completed".to_string(),
+        3 => h.status.clone(),
+        _ => String::new(),
+    }
+}
+
 pub fn rss_cell(r: &RssRow, id: u32) -> String {
     match id {
         0 => r.name.clone(),
