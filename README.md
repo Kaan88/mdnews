@@ -10,7 +10,8 @@ The current release is **1.0.10** for Windows, server and web.
 
 **1.1.0-beta.1** is a pre-release of the new desktop window, rebuilt on the
 MD shared toolkit: [mdnews.exe](https://github.com/Kaan88/mdnews/releases/tag/v1.1.0-beta.1)
-replaces `mdnews.exe` in a copy installed with the 1.0.10 installer.
+replaces `mdnews.exe` in a copy installed with the 1.0.10 installer and
+includes all of the 1.0.10 fixes.
 
 ## Download and run
 
