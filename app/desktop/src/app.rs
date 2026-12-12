@@ -30,6 +30,8 @@ use crate::stats::StatsView;
 use crate::editor::{Btn, Done, Editor};
 use crate::power::{Power, PowerAct};
 use crate::tray::{self, Presence};
+use crate::handover::Handover;
+use mdshared_ui::window_state::Saver;
 use mdshared_ui::tray::Event as TrayEvent;
 use mdnews_core::shutdown::{self, Countdown, CountdownStep, ShutdownMode, ShutdownOutcome};
 use crate::ui::{Dialog, Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
@@ -92,6 +94,13 @@ pub struct Window {
     presence: Option<Presence>,
     /// Engine events waiting for the dialog in front to close.
     waiting: std::collections::VecDeque<EngineEvent>,
+    /// Later launches' NZB files; none in tests and screenshots.
+    pub handover: Option<Handover>,
+    /// Where the window sits, saved once it has been still a moment.
+    place: Saver,
+    /// The columns and lower pane height last written to the settings.
+    saved_layouts: std::collections::BTreeMap<String, String>,
+    saved_lower: Option<f32>,
 }
 
 impl Window {
@@ -115,6 +124,87 @@ impl Window {
             shutdown_mode: ShutdownMode::Mock,
             presence: None,
             waiting: std::collections::VecDeque::new(),
+            handover: None,
+            place: Saver::new(),
+            saved_layouts: Default::default(),
+            saved_lower: None,
+        }
+    }
+
+    /// Puts back the columns and pane height the settings remember, and takes them as saved.
+    pub fn restore_layout(&mut self) {
+        let settings = self.ui.snap.settings.clone();
+        self.ui.apply_layout(&settings);
+        self.saved_layouts = self.ui.table_layouts();
+        self.saved_lower = self.ui.lower_height();
+    }
+
+    /// Writes the columns and the pane height when they differ from what was saved.
+    fn save_layout(&mut self) {
+        let mut patch = serde_json::Map::new();
+        let layouts = self.ui.table_layouts();
+        if layouts != self.saved_layouts {
+            patch.insert("table_layouts".into(), serde_json::json!(layouts));
+            self.saved_layouts = layouts;
+        }
+        let lower = self.ui.lower_height();
+        if lower != self.saved_lower {
+            if let Some(h) = lower {
+                patch.insert("thread_list_height".into(), serde_json::json!(h.round()));
+            }
+            self.saved_lower = lower;
+        }
+        if !patch.is_empty() {
+            self.send(vec![Command::MergeSettings(serde_json::Value::Object(patch))]);
+        }
+    }
+
+    /// Saves where the window and its columns are, then ends the program.
+    fn quit(&mut self, cx: &mut Cx<'_, ()>) {
+        self.save_layout();
+        if let Some(v) = self.place.capture_now(cx.window()) {
+            self.send(vec![Command::MergeSettings(serde_json::json!({ "window_state": v }))]);
+        }
+        // Taking the engine runs the commands sent so far, so they are saved before it stops.
+        if let Some(h) = &mut self.host {
+            h.with(|_| ());
+        }
+        cx.exit();
+    }
+
+    /// The window's close button: to the tray when that setting is on and the tray shows,
+    /// otherwise the program ends.
+    fn close_window(&mut self, cx: &mut Cx<'_, ()>) {
+        let to_tray = self.ui.snap.settings.get("minimize_to_tray_on_close").and_then(|v| v.as_bool()).unwrap_or(true);
+        if to_tray && self.presence.as_ref().is_some_and(Presence::shown) {
+            // Wayland cannot hide a window: there closing exits as before.
+            cx.hide_window();
+        }
+        if cx.hidden() {
+            self.save_layout();
+            self.update_tray(cx);
+        } else {
+            self.quit(cx);
+        }
+    }
+
+    /// Files a later launch handed over go to the queue; such a launch brings the window forward.
+    fn handed_over(&mut self, cx: &mut Cx<'_, ()>) {
+        let Some(h) = &self.handover else { return };
+        let (files, summoned) = h.take();
+        let added = files.len();
+        for f in files {
+            self.engine.send(Command::AddNzbFile(f.to_string_lossy().into_owned(), false));
+        }
+        if added > 0 {
+            self.ui.say(if added == 1 { "NZB added to the queue" } else { "NZBs added to the queue" }, cx.now());
+        }
+        if summoned || added > 0 {
+            if cx.hidden() {
+                cx.show_window();
+            }
+            cx.restore();
+            cx.request_redraw_all();
         }
     }
 
@@ -182,7 +272,7 @@ impl Window {
                     let c = if self.ui.snap.connected { Command::Disconnect } else { Command::Connect };
                     self.send(vec![c]);
                 }
-                TrayEvent::Chosen(tray::EXIT) => cx.exit(),
+                TrayEvent::Chosen(tray::EXIT) => self.quit(cx),
                 _ => {}
             }
         }
@@ -220,7 +310,7 @@ impl Window {
                     Ok(ShutdownOutcome::Mocked(d)) => self.log("Shutdown", &format!("{} simulated: {d}", action.label())),
                     Ok(ShutdownOutcome::ExitApplication) => {
                         self.log("Shutdown", "Exiting mdnews.");
-                        cx.exit();
+                        self.quit(cx);
                     }
                     Err(err) => {
                         self.log("Error", &format!("Shutdown failed: {err}"));
@@ -329,7 +419,7 @@ impl Window {
     fn run(&mut self, cx: &mut Cx<'_, ()>, cmd: Cmd) {
         self.ui.menu = None;
         match cmd {
-            Cmd::Exit => cx.exit(),
+            Cmd::Exit => self.quit(cx),
             Cmd::ImportNzb => {
                 let start = self.download_dir();
                 for p in platform::pick_files(start.as_deref(), "NZB files", &["nzb"]) {
@@ -824,9 +914,11 @@ impl Window {
     fn release(&mut self, cx: &mut Cx<'_, ()>, x: f32, y: f32) {
         let env = self.env(cx, false);
         let hit = self.ui.hit(&env, x, y);
+        let mut moved = false;
         if self.split_drag {
             self.ui.split.release();
             self.split_drag = false;
+            moved = true;
         }
         if let Some(id) = self.header_press.take() {
             let l = self.ui.list_mut(id);
@@ -835,11 +927,15 @@ impl Window {
                 l.table.toggle_sort(k);
                 self.ui.rebuild();
             }
+            moved = true;
+        }
+        if moved {
+            self.save_layout();
         }
         if hit == self.ui.pressed {
             match hit {
                 Some(Hot::Caption(b)) => match b {
-                    WinButton::Close => cx.exit(),
+                    WinButton::Close => self.close_window(cx),
                     WinButton::Max => cx.toggle_maximize(),
                     WinButton::Min => cx.minimize(),
                 },
@@ -945,6 +1041,7 @@ impl Window {
             submenu::Outcome::Chosen(ColumnCmd(id, choice)) => {
                 self.columns = None;
                 self.ui.list_mut(id).table.apply_choice(choice);
+                self.save_layout();
             }
             submenu::Outcome::Close | submenu::Outcome::Outside => self.columns = None,
             submenu::Outcome::Changed => {}
@@ -1076,6 +1173,14 @@ impl App for Window {
 
     fn start(&mut self, cx: &mut Cx<'_, ()>) {
         cx.timer_at("refresh", Instant::now() + REFRESH);
+        let saved = self.ui.snap.settings.get("window_state").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !saved.is_empty() {
+            cx.restore_place(&saved);
+            self.place = Saver::new().with_saved(&saved);
+        }
+        if let Some(h) = &self.handover {
+            h.attach(cx.proxy());
+        }
         if self.host.is_some() {
             let proxy = cx.proxy();
             self.presence = Some(Presence::open(move || {
@@ -1086,9 +1191,16 @@ impl App for Window {
 
     fn message(&mut self, cx: &mut Cx<'_, ()>, _message: ()) {
         self.tray_events(cx);
+        self.handed_over(cx);
     }
 
     fn timer_fired(&mut self, cx: &mut Cx<'_, ()>, name: &str) {
+        if name == "place" {
+            if let Some(v) = self.place.capture(cx.now(), cx.window()) {
+                self.send(vec![Command::MergeSettings(serde_json::json!({ "window_state": v }))]);
+            }
+            return;
+        }
         if name == "refresh" {
             self.refresh(cx);
             cx.timer_at("refresh", cx.now() + REFRESH);
@@ -1131,24 +1243,20 @@ impl App for Window {
         }
         match &event {
             Event::CloseRequested if !self.ui.sheet_open() => {
-                let to_tray = self.ui.snap.settings.get("minimize_to_tray_on_close").and_then(|v| v.as_bool()).unwrap_or(true);
-                if to_tray && self.presence.as_ref().is_some_and(Presence::shown) {
-                    // Wayland cannot hide a window: there closing exits as before.
-                    cx.hide_window();
-                }
-                if cx.hidden() {
-                    self.update_tray(cx);
-                } else {
-                    cx.exit();
-                }
+                self.close_window(cx);
                 return;
+            }
+            Event::Moved { .. } | Event::Resize { .. } => {
+                let at = self.place.changed(cx.now());
+                cx.timer_at("place", at);
+                cx.request_redraw_all();
             }
             Event::Theme { dark } => {
                 self.ui.pal = if *dark { DARK } else { LIGHT };
                 cx.set_dark(*dark);
                 cx.request_redraw_all();
             }
-            Event::Focus(_) | Event::Resize { .. } | Event::Scale(_) | Event::Contrast(_) => cx.request_redraw_all(),
+            Event::Focus(_) | Event::Scale(_) | Event::Contrast(_) => cx.request_redraw_all(),
             Event::FileDropped(path) => {
                 if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("nzb")) {
                     self.send(vec![Command::AddNzbFile(path.to_string_lossy().into_owned(), false)]);

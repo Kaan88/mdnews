@@ -484,6 +484,11 @@ pub struct Settings {
     /// Unused since the Explorer tab was removed; kept so old files load.
     pub exp_folders_visible: bool,
     pub exp_folders_width: f32,
+    /// The new window's place on the desktop (the toolkit's window-state value); empty until it
+    /// has been moved or resized once.
+    pub window_state: String,
+    /// The new window's list columns (order, widths, hidden, sort), one toolkit value per list.
+    pub table_layouts: std::collections::BTreeMap<String, String>,
     pub startup_connect: bool,
     pub startup_speed_limit: Option<u8>,
     /// External tools; empty = find them (`tools/`, install folders, PATH).
@@ -586,6 +591,8 @@ impl Default for Settings {
             download_priority: 3,
             exp_folders_visible: true,
             exp_folders_width: 250.0,
+            window_state: String::new(),
+            table_layouts: Default::default(),
             startup_connect: false,
             startup_speed_limit: None,
             unrar_path: String::new(),

@@ -13,6 +13,7 @@ mod setup;
 mod editor;
 mod power;
 mod tray;
+mod handover;
 mod stats;
 mod web;
 mod ui;
@@ -81,6 +82,12 @@ fn main() {
             }
         });
     }
+    // One window per user: a second launch hands its NZB files over and ends.
+    let settings_path = mdnews_core::model::settings_path();
+    if handover::forward(&settings_path, &a.nzbs) {
+        return;
+    }
+    let handover = handover::Handover::listen(&settings_path);
     let mut host = EngineHost::new(Engine::new(Settings::load(), false));
     host.log("Main", "MD shared front end.");
     host.start(TICK_INTERVAL);
@@ -99,7 +106,8 @@ fn main() {
     }
     let dark = a.dark.unwrap_or_else(mdshared_ui::platform::system_is_dark);
     let mut window = app::Window::new(handle, dark);
-    window.ui.lower_shown = snap.settings.get("thread_list_visible").and_then(|v| v.as_bool()).unwrap_or(true);
+    window.restore_layout();
+    window.handover = handover;
     // The window drains the engine's events and reads whole collections through the host; it
     // stops the engine's thread when the window closes.
     window.host = Some(host);

@@ -129,6 +129,24 @@ pub enum ListId {
     History,
 }
 
+impl ListId {
+    pub const ALL: [ListId; 7] =
+        [ListId::Queue, ListId::Files, ListId::Conns, ListId::Par2, ListId::Log, ListId::Rss, ListId::History];
+
+    /// The list's name in the `table_layouts` setting.
+    pub fn key(self) -> &'static str {
+        match self {
+            ListId::Queue => "queue",
+            ListId::Files => "files",
+            ListId::Conns => "connections",
+            ListId::Par2 => "par2",
+            ListId::Log => "log",
+            ListId::Rss => "rss",
+            ListId::History => "history",
+        }
+    }
+}
+
 /// One list: its columns, its scroll, its selection, and where it was last drawn.
 pub struct List {
     pub table: Table,
@@ -582,6 +600,36 @@ impl Ui {
 
     fn setting_bool(&self, key: &str) -> bool {
         self.snap.settings.get(key).and_then(|v| v.as_bool()).unwrap_or(false)
+    }
+
+    /// Each list's columns as the toolkit writes them, under the names `table_layouts` keeps.
+    pub fn table_layouts(&self) -> std::collections::BTreeMap<String, String> {
+        ListId::ALL.iter().map(|&id| (id.key().to_string(), self.list(id).table.to_setting())).collect()
+    }
+
+    /// Puts back the columns and the lower pane's height that the settings remember.
+    pub fn apply_layout(&mut self, settings: &serde_json::Value) {
+        if let Some(map) = settings.get("table_layouts").and_then(|v| v.as_object()) {
+            for &id in ListId::ALL.iter() {
+                if let Some(v) = map.get(id.key()).and_then(|v| v.as_str()) {
+                    self.list_mut(id).table.apply_setting(v);
+                }
+            }
+        }
+        if let Some(h) = settings.get("thread_list_height").and_then(|v| v.as_f64()) {
+            if h > 0.0 {
+                self.split = Splitter::new(Hold::B(h as f32)).min(120.0, 90.0);
+            }
+        }
+        self.lower_shown = settings.get("thread_list_visible").and_then(|v| v.as_bool()).unwrap_or(true);
+    }
+
+    /// The lower pane's height while it is held at a fixed size.
+    pub fn lower_height(&self) -> Option<f32> {
+        match self.split.hold() {
+            Hold::B(h) => Some(h),
+            _ => None,
+        }
     }
 
     pub fn list(&self, id: ListId) -> &List {

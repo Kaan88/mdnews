@@ -9,6 +9,9 @@ use crate::model::*;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// Settings that only remember the window's layout; changing them writes no log line.
+const LAYOUT_SETTINGS: &[&str] = &["window_state", "table_layouts", "thread_list_height", "thread_list_visible"];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MoveDir {
     Top,
@@ -114,6 +117,10 @@ impl Engine {
                             self.settings.save();
                         }
                         let keys: Vec<&String> = patch.as_object().map(|m| m.keys().collect()).unwrap_or_default();
+                        // Where the window and its columns sit changes as it is used: not worth a log line.
+                        if keys.iter().all(|k| LAYOUT_SETTINGS.contains(&k.as_str())) {
+                            return Applied::Done;
+                        }
                         self.log("Main", &format!("Settings changed: {}", keys.iter().map(|k| k.as_str()).collect::<Vec<_>>().join(", ")));
                         Applied::Done
                     }
