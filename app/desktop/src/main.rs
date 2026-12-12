@@ -12,6 +12,7 @@ mod queue;
 mod setup;
 mod editor;
 mod power;
+mod tray;
 mod stats;
 mod web;
 mod ui;

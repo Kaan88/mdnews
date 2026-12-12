@@ -782,6 +782,11 @@ impl Ui {
     }
 
     /// The dialog `cmd` opens, if it opens one.
+    /// Whether something sits over the window and takes its keys: a dialog, Setup, a sheet.
+    pub fn sheet_open(&self) -> bool {
+        self.dialog.is_some() || self.setup.is_some() || self.stats.is_some() || self.editor.is_some() || self.power.is_some()
+    }
+
     pub fn dialog_for(&self, cmd: Cmd) -> Option<Dialog> {
         let sel = self.selected();
         let first = sel.first();

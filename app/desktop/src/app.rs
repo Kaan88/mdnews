@@ -29,6 +29,8 @@ use mdshared_ui::textarea::Outcome as TextOutcome;
 use crate::stats::StatsView;
 use crate::editor::{Btn, Done, Editor};
 use crate::power::{Power, PowerAct};
+use crate::tray::{self, Presence};
+use mdshared_ui::tray::Event as TrayEvent;
 use mdnews_core::shutdown::{self, Countdown, CountdownStep, ShutdownMode, ShutdownOutcome};
 use crate::ui::{Dialog, Cmd, ColumnCmd, Env, Hot, ListId, Pending, Tab, Tool, Ui, TABS};
 
@@ -86,6 +88,8 @@ pub struct Window {
     countdown: Countdown,
     /// Mock in tests: the power action is only logged.
     pub shutdown_mode: ShutdownMode,
+    /// The tray icon and the notifications; none in tests and screenshots.
+    presence: Option<Presence>,
     /// Engine events waiting for the dialog in front to close.
     waiting: std::collections::VecDeque<EngineEvent>,
 }
@@ -109,6 +113,7 @@ impl Window {
             picked_rx,
             countdown: Countdown::default(),
             shutdown_mode: ShutdownMode::Mock,
+            presence: None,
             waiting: std::collections::VecDeque::new(),
         }
     }
@@ -142,12 +147,47 @@ impl Window {
             self.picked(cx, p);
         }
         self.tick_shutdown(cx);
+        self.update_tray(cx);
         if let Some((_, at)) = &self.ui.note {
             if cx.now().duration_since(*at) > NOTE_FOR {
                 self.ui.note = None;
                 cx.request_redraw_all();
             }
         }
+    }
+
+    fn update_tray(&mut self, cx: &mut Cx<'_, ()>) {
+        let hidden = cx.hidden();
+        if let Some(p) = &mut self.presence {
+            p.update(&self.ui.snap, hidden);
+        }
+    }
+
+    fn tray_events(&mut self, cx: &mut Cx<'_, ()>) {
+        let Some(p) = &self.presence else { return };
+        for ev in p.events() {
+            match ev {
+                TrayEvent::Clicked | TrayEvent::Chosen(tray::SHOW) => {
+                    if cx.hidden() {
+                        cx.show_window();
+                        cx.restore();
+                    } else if ev == TrayEvent::Clicked && cx.window().is_minimized() == Some(true) {
+                        cx.restore();
+                    } else {
+                        cx.hide_window();
+                    }
+                }
+                TrayEvent::Chosen(tray::PAUSE) => self.send(vec![Command::TogglePause]),
+                TrayEvent::Chosen(tray::CONNECT) => {
+                    let c = if self.ui.snap.connected { Command::Disconnect } else { Command::Connect };
+                    self.send(vec![c]);
+                }
+                TrayEvent::Chosen(tray::EXIT) => cx.exit(),
+                _ => {}
+            }
+        }
+        self.update_tray(cx);
+        cx.request_redraw_all();
     }
 
     fn log(&mut self, area: &str, line: &str) {
@@ -261,8 +301,15 @@ impl Window {
                     self.ui.say(t, cx.now());
                 }
                 EngineEvent::Notify(title, text) => {
-                    let line = format!("{title}: {text}");
-                    self.ui.say(line, cx.now());
+                    let balloon = self.ui.snap.settings.get("tray_balloon").and_then(|v| v.as_bool()).unwrap_or(true);
+                    let away = cx.hidden() || !cx.focused();
+                    match &mut self.presence {
+                        Some(p) if balloon && away => p.notify(title, text),
+                        _ => {
+                            let line = format!("{title}: {text}");
+                            self.ui.say(line, cx.now());
+                        }
+                    }
                 }
                 _ if busy => return,
                 EngineEvent::Message(title, text) => self.ui.dialog = Some(Dialog::info(title, text.clone())),
@@ -1029,6 +1076,16 @@ impl App for Window {
 
     fn start(&mut self, cx: &mut Cx<'_, ()>) {
         cx.timer_at("refresh", Instant::now() + REFRESH);
+        if self.host.is_some() {
+            let proxy = cx.proxy();
+            self.presence = Some(Presence::open(move || {
+                proxy.send(());
+            }));
+        }
+    }
+
+    fn message(&mut self, cx: &mut Cx<'_, ()>, _message: ()) {
+        self.tray_events(cx);
     }
 
     fn timer_fired(&mut self, cx: &mut Cx<'_, ()>, name: &str) {
@@ -1073,8 +1130,17 @@ impl App for Window {
             }
         }
         match &event {
-            Event::CloseRequested if self.ui.dialog.is_none() && self.ui.setup.is_none() => {
-                cx.exit();
+            Event::CloseRequested if !self.ui.sheet_open() => {
+                let to_tray = self.ui.snap.settings.get("minimize_to_tray_on_close").and_then(|v| v.as_bool()).unwrap_or(true);
+                if to_tray && self.presence.as_ref().is_some_and(Presence::shown) {
+                    // Wayland cannot hide a window: there closing exits as before.
+                    cx.hide_window();
+                }
+                if cx.hidden() {
+                    self.update_tray(cx);
+                } else {
+                    cx.exit();
+                }
                 return;
             }
             Event::Theme { dark } => {
