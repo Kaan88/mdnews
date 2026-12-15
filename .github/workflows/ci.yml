@@ -25,21 +25,10 @@ defaults:
 
 jobs:
   windows:
-    runs-on: >-
-      ${{ vars.KWEB_VM_WINDOWS_WINDOWS == 'true' &&
-        github.actor == 'Kaan88' && github.triggering_actor == 'Kaan88' &&
-        ((github.event_name == 'push' && github.ref_type == 'branch') ||
-         github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
-         (github.event_name == 'pull_request' &&
-           github.event.pull_request.head.repo.full_name == github.repository &&
-           github.event.pull_request.user.login == 'Kaan88')) &&
-        fromJSON('["self-hosted","kweb-vm","windows"]') ||
-        'windows-latest' }}
+    runs-on: windows-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -66,41 +55,19 @@ jobs:
           path: app/shots/*.png
 
   linux:
-    runs-on: >-
-      ${{ vars.KWEB_VM_LINUX_LINUX == 'true' &&
-        github.actor == 'Kaan88' && github.triggering_actor == 'Kaan88' &&
-        ((github.event_name == 'push' && github.ref_type == 'branch') ||
-         github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
-         (github.event_name == 'pull_request' &&
-           github.event.pull_request.head.repo.full_name == github.repository &&
-           github.event.pull_request.user.login == 'Kaan88')) &&
-        fromJSON('["self-hosted","kweb-vm","linux"]') ||
-        'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
       - name: System packages
         working-directory: .
         run: |
-          packages=(
-            cmake pkg-config fonts-dejavu-core
-            libfontconfig1-dev libfreetype-dev
-            libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake pkg-config fonts-dejavu-core \
+            libfontconfig1-dev libfreetype6-dev \
+            libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev
-          )
-          if [[ "${{ runner.environment }}" == github-hosted ]]; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends "${packages[@]}"
-          else
-            for package in "${packages[@]}"; do
-              [[ $(dpkg-query -W -f='${db:Status-Status}' "$package") == installed ]] || {
-                echo "::error::Missing preinstalled package: $package"
-                exit 1
-              }
-            done
-          fi
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
