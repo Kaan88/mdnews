@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build Linux amd64 image
         run: docker build --platform linux/amd64 -t mdnews:1.1.0-beta.1 app
       - name: Validate Compose and container
