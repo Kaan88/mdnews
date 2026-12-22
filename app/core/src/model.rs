@@ -889,6 +889,23 @@ struct NzbFileDraft {
     numbers: std::collections::HashSet<u32>,
     ids: std::collections::HashSet<String>,
 }
+/// What a reference in XML text (`&amp;`, `&#64;`) stands for. The reader gives each one as an event of its
+/// own, between the pieces of text around it. `None` for a name XML does not define, or a number that is no
+/// character.
+pub(crate) fn xml_reference(reference: &quick_xml::events::BytesRef<'_>) -> Option<char> {
+    if reference.is_char_ref() {
+        return reference.resolve_char_ref().ok().flatten();
+    }
+    match reference.as_ref() {
+        b"amp" => Some('&'),
+        b"lt" => Some('<'),
+        b"gt" => Some('>'),
+        b"quot" => Some('"'),
+        b"apos" => Some('\''),
+        _ => None,
+    }
+}
+
 fn local_xml_name(name: &[u8]) -> &[u8] {
     name.rsplit(|byte| *byte == b':').next().unwrap_or(name)
 }
@@ -896,7 +913,8 @@ fn local_xml_name(name: &[u8]) -> &[u8] {
 pub fn parse_nzb(path: &Path) -> Result<ParsedNzb, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let mut reader = quick_xml::Reader::from_str(&text);
-    reader.config_mut().trim_text(true);
+    // A bare "&" is refused below where the text is used, not in a title nobody reads.
+    reader.config_mut().allow_dangling_amp = true;
     let mut buf = Vec::new();
     let mut depth = 0usize;
     let mut saw_root = false;
@@ -913,6 +931,8 @@ pub fn parse_nzb(path: &Path) -> Result<ParsedNzb, String> {
     let mut in_segment = false;
     let mut in_password = false;
     let mut password = String::new();
+    // The text of the open group or password, which can come in several pieces.
+    let mut field = String::new();
     let mut seg_draft: Option<Segment> = None;
     loop {
         match reader.read_event_into(&mut buf) {
@@ -933,7 +953,7 @@ pub fn parse_nzb(path: &Path) -> Result<ParsedNzb, String> {
                             let attr = attr.map_err(|e| format!("Invalid NZB attribute: {e}"))?;
                             let key = attr.key.as_ref();
                             let value = attr
-                                .unescape_value()
+                                .normalized_value(quick_xml::XmlVersion::default())
                                 .map_err(|e| format!("Invalid NZB attribute: {e}"))?.to_string();
                             match key {
                                 b"subject" => subject = value,
@@ -956,12 +976,16 @@ pub fn parse_nzb(path: &Path) -> Result<ParsedNzb, String> {
                             ..NzbFileDraft::default()
                         });
                     }
-                    b"group" => in_group = true,
+                    b"group" => {
+                        in_group = true;
+                        field.clear();
+                    }
                     b"meta" => {
                         in_password = e.attributes().flatten().any(|a| {
                             a.key.as_ref() == b"type"
                                 && a.value.as_ref().eq_ignore_ascii_case(b"password")
                         });
+                        field.clear();
                     }
                     b"segment" => {
                         let mut seg = Segment::default();
@@ -986,18 +1010,21 @@ pub fn parse_nzb(path: &Path) -> Result<ParsedNzb, String> {
                 }
             }
             Ok(quick_xml::events::Event::Text(e)) => {
-                if in_password {
-                    if password.is_empty() {
-                        password = e.unescape().map_err(|e| format!("Invalid NZB text: {e}"))?.trim().to_string();
+                if in_password || in_segment || in_group {
+                    let piece = e.xml10_content().map_err(|e| format!("Invalid NZB text: {e}"))?;
+                    if piece.contains('&') { return Err("Invalid NZB text: a bare \"&\"".into()); }
+                    match seg_draft.as_mut() {
+                        Some(seg) if in_segment && !in_password => seg.id.push_str(&piece),
+                        _ => field.push_str(&piece),
                     }
-                } else if in_segment {
-                    if let Some(seg) = seg_draft.as_mut() {
-                        seg.id.push_str(&e.unescape().map_err(|e| format!("Invalid NZB text: {e}"))?);
-                    }
-                } else if in_group {
-                    let g = e.unescape().map_err(|e| format!("Invalid NZB text: {e}"))?.to_string();
-                    if group.is_empty() {
-                        group = g;
+                }
+            }
+            Ok(quick_xml::events::Event::GeneralRef(e)) => {
+                if in_password || in_segment || in_group {
+                    let character = xml_reference(&e).ok_or("Invalid NZB text: unknown reference")?;
+                    match seg_draft.as_mut() {
+                        Some(seg) if in_segment && !in_password => seg.id.push(character),
+                        _ => field.push(character),
                     }
                 }
             }
@@ -1036,8 +1063,14 @@ pub fn parse_nzb(path: &Path) -> Result<ParsedNzb, String> {
                         });
                     }
                 }
-                b"group" => in_group = false,
-                b"meta" => in_password = false,
+                b"group" => {
+                    if in_group && group.is_empty() { group = field.trim().to_string(); }
+                    in_group = false;
+                }
+                b"meta" => {
+                    if in_password && password.is_empty() { password = field.trim().to_string(); }
+                    in_password = false;
+                }
                 _ => {}
                 }
             },
@@ -1694,6 +1727,47 @@ mod tests {
         assert_eq!(parsed.password, "s3cr&t");
         assert_eq!(parsed.name, "Release");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn parse_nzb_text(xml: &str) -> Result<ParsedNzb, String> {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("Release.nzb");
+        std::fs::write(&path, xml).unwrap();
+        parse_nzb(&path)
+    }
+
+    #[test]
+    fn nzb_text_keeps_its_characters_and_spaces_around_references() {
+        let parsed = parse_nzb_text(r#"<nzb><head><meta type="password">
+  a &amp; b &lt;c&gt; &#x26;d </meta><meta type="password">other</meta></head>
+<file subject="&quot;a &amp; b.rar&quot; yEnc (1/1)" poster="p&#64;x" date="1700000000">
+<groups><group> alt.a&amp;b </group><group>alt.second</group></groups>
+<segments><segment bytes="10" number="1"> one&amp;two&#64;x </segment></segments>
+</file></nzb>"#).unwrap();
+        assert_eq!(parsed.password, "a & b <c> &d");
+        assert_eq!(parsed.group, "alt.a&b");
+        assert_eq!(parsed.poster, "p@x");
+        assert_eq!(parsed.files[0].name, "a & b.rar");
+        assert_eq!(parsed.files[0].segments[0].id, "one&two@x");
+    }
+
+    #[test]
+    fn a_bare_ampersand_spoils_an_nzb_only_where_its_text_is_used() {
+        assert!(parse_nzb_text(&format!("<nzb><head><meta type='title'>A & B &nbsp;</meta></head>{ONE_FILE}</nzb>")).is_ok());
+        for bad in ["a&b@x", "a&nbsp;b@x", "a&#0;b@x"] {
+            assert!(parse_nzb_text(&format!("<nzb>{}</nzb>", ONE_FILE.replace("a@x", bad))).is_err(), "accepted {bad}");
+        }
+    }
+
+    #[test]
+    fn a_tag_with_very_many_attributes_is_read_quickly() {
+        let mut xml = String::from("<nzb><file subject='a.rar'");
+        for i in 0..100_000 { xml.push_str(&format!(" a{i}=''")); }
+        xml.push_str("><segments><segment bytes='1' number='1'>a@x</segment></segments></file></nzb>");
+        let (done, wait) = std::sync::mpsc::channel();
+        std::thread::spawn(move || { let _ = done.send(parse_nzb_text(&xml).map(|p| p.parts)); });
+        // Milliseconds when the time grows with the size; minutes when it grows with its square.
+        assert_eq!(wait.recv_timeout(std::time::Duration::from_secs(10)).expect("still reading the tag"), Ok(1));
     }
 
     #[test]
