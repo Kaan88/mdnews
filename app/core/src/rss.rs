@@ -1,6 +1,6 @@
 //! RSS/Atom feed fetching for the RSS tab.
 
-use crate::model::{parse_nzb, sanitize_folder, ParsedNzb, RssItem};
+use crate::model::{parse_nzb, sanitize_folder, xml_reference, ParsedNzb, RssItem};
 use std::io::Read;
 use std::time::Duration;
 use std::sync::Arc;
@@ -219,7 +219,8 @@ enum Field {
 
 fn parse_feed(xml: &str) -> Result<Vec<RssItem>, String> {
     let mut reader = quick_xml::Reader::from_str(xml);
-    reader.config_mut().trim_text(true);
+    // Links in feeds often carry a bare "&"; it is kept as it stands.
+    reader.config_mut().allow_dangling_amp = true;
     let mut items = Vec::new();
     let mut in_item = false;
     let mut field: Option<Field> = None;
@@ -246,7 +247,7 @@ fn parse_feed(xml: &str) -> Result<Vec<RssItem>, String> {
                         for attr in event.attributes().flatten() {
                             if attr.key.as_ref() == b"href" {
                                 href = attr
-                                    .unescape_value()
+                                    .normalized_value(quick_xml::XmlVersion::default())
                                     .map(|value| value.to_string())
                                     .unwrap_or_default();
                             }
@@ -271,7 +272,7 @@ fn parse_feed(xml: &str) -> Result<Vec<RssItem>, String> {
                     for attr in event.attributes().flatten() {
                         if attr.key.as_ref() == b"href" {
                             link = attr
-                                .unescape_value()
+                                .normalized_value(quick_xml::XmlVersion::default())
                                 .map(|value| value.to_string())
                                 .unwrap_or_default();
                         }
@@ -280,7 +281,22 @@ fn parse_feed(xml: &str) -> Result<Vec<RssItem>, String> {
             }
             Ok(quick_xml::events::Event::Text(text)) => {
                 if let Some(target) = field {
-                    let value = text.unescape().unwrap_or_default().to_string();
+                    let value = text.xml10_content().unwrap_or_default();
+                    match target {
+                        Field::Title => title.push_str(&value),
+                        Field::Link => link.push_str(&value),
+                        Field::Date => date.push_str(&value),
+                        Field::Description => description.push_str(&value),
+                    }
+                }
+            }
+            Ok(quick_xml::events::Event::GeneralRef(reference)) => {
+                if let Some(target) = field {
+                    // A name XML does not define (`&nbsp;`) is kept as it was written.
+                    let value = match xml_reference(&reference) {
+                        Some(character) => character.to_string(),
+                        None => format!("&{};", String::from_utf8_lossy(&reference)),
+                    };
                     match target {
                         Field::Title => title.push_str(&value),
                         Field::Link => link.push_str(&value),
@@ -349,6 +365,20 @@ mod tests {
         assert_eq!(items[0].name, "Example release");
         assert_eq!(items[0].url, "https://example.invalid/1.nzb");
         assert_eq!(items[0].description, "A description");
+    }
+
+    #[test]
+    fn feed_text_keeps_its_characters_and_spaces_around_references() {
+        let xml = "<rss><channel><item><title> A &amp; B&#33; &nbsp;C </title>\
+            <link>https://example.invalid/get?a=1&amp;b=2&c=3</link>\
+            <description>x &lt;i&gt;y&lt;/i&gt; &amp; z</description></item>\
+            <item><title>Q & A</title><link>https://example.invalid/2</link></item></channel></rss>";
+        let items = parse_feed(xml).unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].name, "A & B! &nbsp;C");
+        assert_eq!(items[0].url, "https://example.invalid/get?a=1&b=2&c=3");
+        assert_eq!(items[0].description, "x y & z");
+        assert_eq!(items[1].name, "Q & A");
     }
 
     #[test]
