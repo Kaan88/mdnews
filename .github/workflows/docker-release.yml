@@ -35,7 +35,7 @@ jobs:
           cd release-output
           sha256sum *.tar.gz *.zip compose.yaml env.example DOCKER.md > mdnews-1.1.0-beta.1-SHA256SUMS.txt
       - name: Retain candidate artifacts for audit
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mdnews-1.1.0-beta.1-linux-candidate
           path: |
